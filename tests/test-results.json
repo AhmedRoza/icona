@@ -1,5 +1,10 @@
 [
   {
+    "name": "branding_metadata_and_both_languages",
+    "passed": true,
+    "error": ""
+  },
+  {
     "name": "convert_png",
     "passed": true,
     "error": ""
@@ -61,6 +66,11 @@
   },
   {
     "name": "drive_root_rejected",
+    "passed": true,
+    "error": ""
+  },
+  {
+    "name": "blank_names_unique_and_contents_preserved",
     "passed": true,
     "error": ""
   },

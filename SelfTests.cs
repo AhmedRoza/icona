@@ -9,6 +9,26 @@ internal static class SelfTests
         Directory.CreateDirectory(root);var results=new List<object>();
         void Test(string name,Action run){try{run();results.Add(new{name,passed=true,error=""});}catch(Exception e){results.Add(new{name,passed=false,error=e.ToString()});}}
         void Check(bool value,string message){if(!value)throw new Exception(message);}
+        Test("branding_metadata_and_both_languages",()=>
+        {
+            var assembly=typeof(MainForm).Assembly;
+            Check(assembly.GetName().Name=="icon","Wrong assembly name");
+            Check(assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyProductAttribute),false).Cast<System.Reflection.AssemblyProductAttribute>().Single().Product=="icon","Wrong product name");
+            Check(assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyTitleAttribute),false).Cast<System.Reflection.AssemblyTitleAttribute>().Single().Title=="icon","Wrong file title");
+            Check(assembly.GetName().Version==new Version(1,0,3,0),"Wrong version");
+            using var form=new MainForm();
+            var flags=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
+            foreach(bool ar in new[]{false,true})
+            {
+                typeof(MainForm).GetField("arabic",flags)!.SetValue(form,ar);
+                typeof(MainForm).GetMethod("Localize",flags)!.Invoke(form,null);
+                Check(form.Text=="icon","Wrong window title");
+                Check(((Label)typeof(MainForm).GetField("title",flags)!.GetValue(form)!).Text=="icon","Wrong visible title");
+                Check(((Label)typeof(MainForm).GetField("footer",flags)!.GetValue(form)!).Text=="Ahmed Roza","Footer changed");
+                string label=(string)typeof(MainForm).GetMethod("MenuLabel",flags)!.Invoke(form,null)!;
+                Check(label.EndsWith("icon"),"Wrong menu branding");
+            }
+        });
         byte[]? baseIcon=null;string? created=null;
         foreach(string ext in new[]{"png","jpg","webp","ico"})Test("convert_"+ext,()=>
         {
@@ -53,6 +73,19 @@ internal static class SelfTests
         Test("unrelated_folder_ico_not_deleted",()=>{string dir=Path.Combine(root,"unrelated");Directory.CreateDirectory(dir);File.WriteAllText(Path.Combine(dir,"folder.ico"),"User file");FolderEngine.Reset(dir);Check(File.ReadAllText(Path.Combine(dir,"folder.ico"))=="User file","Deleted unrelated file");});
         Test("invalid_ico_rejected",()=>{bool rejected=false;try{ImageConverter.ValidateIco(new byte[24]);}catch(InvalidDataException){rejected=true;}Check(rejected,"Accepted invalid ICO");});
         Test("drive_root_rejected",()=>{bool rejected=false;try{FolderEngine.ValidateFolder(Path.GetPathRoot(root)!);}catch(IOException){rejected=true;}Check(rejected,"Accepted drive root");});
+        Test("blank_names_unique_and_contents_preserved",()=>
+        {
+            string parent=Path.Combine(root,"blank-names");Directory.CreateDirectory(parent);
+            string first=FolderEngine.Create(parent,"first.png",baseIcon!);File.WriteAllText(Path.Combine(first,"keep.txt"),"keep");
+            string hidden=FolderEngine.HideNewFolderName(first);
+            Check(Path.GetFileName(hidden)=="\u00A0","Not NBSP");Check(!Directory.Exists(first),"Old folder remains");
+            Check(File.ReadAllText(Path.Combine(hidden,"keep.txt"))=="keep","Lost contents");
+            Check(File.ReadAllBytes(Path.Combine(hidden,"folder.ico")).SequenceEqual(baseIcon!),"Lost icon");
+            Check(FolderEngine.HideNewFolderName(hidden)==hidden,"Not idempotent");
+            string second=FolderEngine.Create(parent,"second.png",baseIcon!);string hidden2=FolderEngine.HideNewFolderName(second);
+            Check(Path.GetFileName(hidden2)=="\u00A0\u00A0","Collision not handled");
+            Check(FolderEngine.DecodeIni(File.ReadAllBytes(Path.Combine(hidden2,"desktop.ini")))==FolderEngine.DefaultIni,"Lost relative icon");
+        });
         Test("context_menu_opt_in_roundtrip",()=>
         {
             string k=@"Software\FolderIconTest\menu";

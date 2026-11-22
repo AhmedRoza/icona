@@ -1,13 +1,13 @@
-ايقونة 1.0.2
+icon 1.0.3
 Target: Windows 10/11 x64
 C#: .NET 10, WinForms
 Build SDK: 10.0.404
 Bundled runtime: 10.0.15
 Native WEBP decoder: libwebp 1.6.0, x64 MinGW GCC 10-posix, static C runtime
-Tests: Wine 11.0, not native Windows. 20/20 automated checks passed (adds context menu opt-in, update check and verified self-update swap, video-into-folder).
-GUI checks: Arabic/English, file-picker batch, actual OLE batch drag/drop, existing folder, confirmed reset.
-Folder move into a new Arabic parent and parent rename verified at the filesystem level.
-Explorer visual cache refresh on real Windows remains unverified.
-
-v1.0.2 additions: opt-in right-click menu (HKCU, no admin), GitHub release update check with verified self-update, folder drag onto app, video mode (moves a video into a new folder named after it, with the chosen image as the folder icon; no copy is made), icon store link.
-Video mode reuses the folder-icon engine; Explorer visual refresh on real Windows remains unverified.
+Tests: Wine 11.0, not native Windows. 21/21 automated checks passed.
+GUI checks for v1.0.3: English/Arabic layout, real file picker, create folder, hide-name button and confirmation.
+Name hiding uses non-breaking spaces, not a truly empty name. Collision handling uses additional invisible spaces.
+Only the last batch of new folders from this app session is affected; existing folders and video mode are unchanged.
+Wine Explorer shows blank folder names. Native Windows Explorer icon rendering/cache refresh remains unverified.
+v1.0.3 renames the app/window/executable metadata to icon and adds the hide-name button.
+All v1.0.2 features remain: opt-in context menu, verified self-update, folder drag/drop, icon store, video moved into an icon folder without copying.

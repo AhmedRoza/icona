@@ -1,1 +1,1 @@
-ec50dabf7e215d78126137eb4fed634dbdcfed034c1fea91fe7fc189c4492992  Eqona.exe (release asset, v1.0.2)
+8a5c2381581abdb92a758d7cc979c9ef9f917038b28280d0654af41cc36c5bc7  icon.exe

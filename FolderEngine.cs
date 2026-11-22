@@ -54,6 +54,22 @@ public static class FolderEngine
         catch { try { if (!Directory.EnumerateFileSystemEntries(target).Any()) Directory.Delete(target); } catch { } throw; }
     }
 
+    // A truly empty name is invalid on Windows. NBSP is legal and displays blank.
+    public static string HideNewFolderName(string folder)
+    {
+        folder=ValidateFolder(folder);
+        string parent=Path.GetDirectoryName(folder)!;
+        if(Path.GetFileName(folder).All(c=>c=='\u00A0'))return folder;
+        for(int i=1;i<=100;i++)
+        {
+            string target=Path.Combine(parent,new string('\u00A0',i));
+            if(Directory.Exists(target)||File.Exists(target))continue;
+            try { Directory.Move(folder,target);Notify(folder,true);Notify(target,true);return target; }
+            catch(IOException) when(Directory.Exists(target)||File.Exists(target)){ }
+        }
+        throw new IOException("No unused blank folder name is available.");
+    }
+
     public static bool HasIconFile(string folder) => File.Exists(Path.Combine(folder, "folder.ico"));
 
     public static void Apply(string folder, byte[] ico)

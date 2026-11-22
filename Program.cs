@@ -13,7 +13,7 @@ internal static class Program
     {
         ApplicationConfiguration.Initialize();
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
-        Application.ThreadException += (_,e)=>MessageBox.Show(e.Exception.Message,"Folder Icon",MessageBoxButtons.OK,MessageBoxIcon.Error);
+        Application.ThreadException += (_,e)=>MessageBox.Show(e.Exception.Message,"icon",MessageBoxButtons.OK,MessageBoxIcon.Error);
         if(args.Length==2 && args[0]=="--self-test") { SelfTests.Run(args[1]); return; }
         string? startFolder=null;if(args.Length==2&&args[0]=="--folder"&&Directory.Exists(args[1]))startFolder=args[1];
         else if(args.Length==1&&Directory.Exists(args[0]))startFolder=args[0];
@@ -26,7 +26,8 @@ public sealed class MainForm : Form
     static readonly Color Bg=Color.FromArgb(17,20,27), Card=Color.FromArgb(25,30,40), Muted=Color.FromArgb(157,167,186), Gold=Color.FromArgb(235,192,102);
     bool arabic, existing, video, busy, loaded; string output=Path.GetDirectoryName(Environment.ProcessPath) ?? AppContext.BaseDirectory;
     string? pendingIcon; readonly string settings=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"FolderIcon","language.txt");
-    readonly Button lang=new(), close=new(), minimize=new(), create=new(), apply=new(), browse=new(), reset=new(), choose=new(), videoBtn=new();
+    readonly Button lang=new(), close=new(), minimize=new(), create=new(), apply=new(), browse=new(), reset=new(), choose=new(), videoBtn=new(), hideName=new();
+    readonly List<string> recentCreated=new();
     readonly Label title=new(), subtitle=new(), pathLabel=new(), status=new(), footer=new();
     readonly LinkLabel whatsapp=new(), instagram=new(); readonly PictureBox logo=new(); readonly DropCard drop=new();
     readonly ProgressBar progress=new(); readonly Panel line=new(); readonly System.Windows.Forms.Timer feedbackTimer=new(){Interval=6500};
@@ -38,7 +39,7 @@ public sealed class MainForm : Form
         this.startFolder=startFolder;
         arabic=CultureInfo.CurrentUICulture.TwoLetterISOLanguageName=="ar";
         try {string s=File.ReadAllText(settings).Trim(); if(s is "ar" or "en") arabic=s=="ar";}catch{}
-        Text="ايقونة"; ClientSize=new Size(480,512); AutoScaleMode=AutoScaleMode.Dpi;
+        Text="icon"; ClientSize=new Size(480,556); AutoScaleMode=AutoScaleMode.Dpi;
         AutoScaleDimensions=new SizeF(96,96);
         FormBorderStyle=FormBorderStyle.None; StartPosition=FormStartPosition.CenterScreen; BackColor=Bg; ForeColor=Color.White;
         Font=new Font("Segoe UI",9); DoubleBuffered=true;
@@ -63,17 +64,18 @@ public sealed class MainForm : Form
         reset.Click+=async(_,_)=>{using var dlg=new FolderBrowserDialog{Description=arabic?"اختار المجلد لإزالة الأيقونة":"Choose folder to reset",UseDescriptionForTitle=true};if(dlg.ShowDialog(this)==DialogResult.OK)await ResetFolder(dlg.SelectedPath);};
         reset.DragEnter+=(_,e)=>{if(!busy&&Paths(e) is var p&&p.Length==1&&Directory.Exists(p[0]))e.Effect=DragDropEffects.Link;};
         reset.DragDrop+=async(_,e)=>{var p=Paths(e);if(p.Length==1)await ResetFolder(p[0]);};
-        progress.SetBounds(20,367,440,3);progress.Style=ProgressBarStyle.Marquee;progress.Visible=false;Controls.Add(progress);
-        status.ForeColor=Muted;status.AutoEllipsis=true;status.SetBounds(20,375,440,21);Controls.Add(status);
-        line.BackColor=Color.FromArgb(40,46,58);line.SetBounds(20,467,440,1);Controls.Add(line);
-        footer.ForeColor=Muted;footer.Font=new Font("Segoe UI",8);footer.SetBounds(20,481,190,18);Controls.Add(footer);
-        Link(whatsapp,"WhatsApp",new Rectangle(274,479,83,23),"https://wa.me/201095064150");
-        Link(instagram,"Instagram",new Rectangle(370,479,90,23),"https://www.instagram.com/ahmed_roza_");
-        menuBox.AutoSize=false;menuBox.SetBounds(20,406,300,24);menuBox.ForeColor=Color.White;menuBox.Cursor=Cursors.Hand;menuBox.FlatStyle=FlatStyle.Flat;
+        ButtonBase(hideName,"",new Rectangle(20,365,440,32),Card);hideName.Click+=async(_,_)=>await HideNames();
+        progress.SetBounds(20,409,440,3);progress.Style=ProgressBarStyle.Marquee;progress.Visible=false;Controls.Add(progress);
+        status.ForeColor=Muted;status.AutoEllipsis=true;status.SetBounds(20,417,440,21);Controls.Add(status);
+        line.BackColor=Color.FromArgb(40,46,58);line.SetBounds(20,509,440,1);Controls.Add(line);
+        footer.ForeColor=Muted;footer.Font=new Font("Segoe UI",8);footer.SetBounds(20,523,190,18);Controls.Add(footer);
+        Link(whatsapp,"WhatsApp",new Rectangle(274,521,83,23),"https://wa.me/201095064150");
+        Link(instagram,"Instagram",new Rectangle(370,521,90,23),"https://www.instagram.com/ahmed_roza_");
+        menuBox.AutoSize=false;menuBox.SetBounds(20,448,300,24);menuBox.ForeColor=Color.White;menuBox.Cursor=Cursors.Hand;menuBox.FlatStyle=FlatStyle.Flat;
         try{menuBox.Checked=ExplorerMenu.IsEnabled();}catch{}
         menuBox.CheckedChanged+=(_,_)=>ToggleMenu();Controls.Add(menuBox);
-        Link(store,"متجر ايقونات",new Rectangle(340,406,120,23),"https://www.iconarchive.com/");
-        update.Visible=false;update.AutoEllipsis=true;update.SetBounds(20,436,440,23);update.LinkColor=Gold;update.ActiveLinkColor=Color.White;update.VisitedLinkColor=Gold;update.Cursor=Cursors.Hand;
+        Link(store,"متجر ايقونات",new Rectangle(340,448,120,23),"https://www.iconarchive.com/");
+        update.Visible=false;update.AutoEllipsis=true;update.SetBounds(20,478,440,23);update.LinkColor=Gold;update.ActiveLinkColor=Color.White;update.VisitedLinkColor=Gold;update.Cursor=Cursors.Hand;
         update.LinkClicked+=async(_,_)=>await DoUpdate();Controls.Add(update);
         feedbackTimer.Tick+=(_,_)=>{feedbackTimer.Stop();SetStatus("Ready. Your original images stay unchanged.","جاهز. ملفات الصور الأصلية مش هتتغير.");};
         FormClosing+=(_,e)=>{if(busy)e.Cancel=true;};
@@ -98,8 +100,8 @@ public sealed class MainForm : Form
     int L(int value)=>(int)Math.Round(value*(loaded?DeviceDpi/96.0:1.0));
     protected override void OnDpiChanged(DpiChangedEventArgs e){base.OnDpiChanged(e);if(loaded)Localize();}
     protected override void OnShown(EventArgs e){base.OnShown(e);loaded=true;Localize();Round(this,L(16));try{int mode=2;DwmSetWindowAttribute(Handle,20,ref mode,4);}catch{} drop.Focus();RefreshMenuPath();UpdateCheck.CleanOld(Environment.ProcessPath??"");_=CheckUpdate();if(startFolder!=null)_=StartFromMenu();}
-    void RefreshMenuPath(){try{string exe=Environment.ProcessPath??"";if(exe.Length>0&&ExplorerMenu.IsEnabled()&&ExplorerMenu.RegisteredCommand()!=ExplorerMenu.Command(exe))ExplorerMenu.Enable(exe,MenuLabel());}catch{}}
-    string MenuLabel()=>arabic?"تغيير أيقونة المجلد بـ ايقونة":"Change folder icon with ايقونة";
+    void RefreshMenuPath(){try{string exe=Environment.ProcessPath??"";if(exe.Length>0&&ExplorerMenu.IsEnabled())ExplorerMenu.Enable(exe,MenuLabel());}catch{}}
+    string MenuLabel()=>arabic?"تغيير أيقونة المجلد بـ icon":"Change folder icon with icon";
     bool togglingMenu;
     void ToggleMenu()
     {
@@ -119,7 +121,7 @@ public sealed class MainForm : Form
         var info=updateInfo;if(busy||info==null)return;string exe=Environment.ProcessPath??"";
         if(!UpdateCheck.CanSelfUpdate(info)||exe.Length==0||!exe.EndsWith(".exe",StringComparison.OrdinalIgnoreCase))
         {try{Process.Start(new ProcessStartInfo(info.url){UseShellExecute=true});}catch(Exception e){Error(e.Message);}return;}
-        if(MessageBox.Show(this,arabic?$"تحديث ايقونة إلى {info.version.ToString(3)} دلوقتي؟ هنحمّل الملف من GitHub ونتأكد منه قبل الاستبدال، وبعدها البرنامج هيفتح تاني.":$"Update to {info.version.ToString(3)} now? The file is downloaded from GitHub and verified before it replaces this program, then the app restarts.",arabic?"تحديث":"Update",MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes)return;
+        if(MessageBox.Show(this,arabic?$"تحديث icon إلى {info.version.ToString(3)} دلوقتي؟ هنحمّل الملف من GitHub ونتأكد منه قبل الاستبدال، وبعدها البرنامج هيفتح تاني.":$"Update to {info.version.ToString(3)} now? The file is downloaded from GitHub and verified before it replaces this program, then the app restarts.",arabic?"تحديث":"Update",MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes)return;
         bool ok=false;
         await Work(async()=>
         {
@@ -141,7 +143,7 @@ public sealed class MainForm : Form
     {
         var rtl=arabic?RightToLeft.Yes:RightToLeft.No;
         foreach(var c in new Control[]{title,subtitle,create,apply,videoBtn,drop,browse,reset,footer,status})c.RightToLeft=rtl;
-        title.Text="ايقونة";subtitle.Text=arabic?"أيقونة صغيرة. ترتيب أحلى.":"Small icons. A tidier space.";
+        title.Text="icon";subtitle.Text=arabic?"أيقونة صغيرة. ترتيب أحلى.":"Small icons. A tidier space.";
         title.TextAlign=subtitle.TextAlign=ContentAlignment.MiddleLeft;
         logo.Left=L(arabic?416:20);lang.Left=L(arabic?98:340);minimize.Left=L(arabic?57:397);close.Left=L(arabic?20:435);
         title.Left=L(arabic?215:76);title.Width=L(arabic?188:200);subtitle.Left=L(76);subtitle.Width=L(arabic?327:250);
@@ -161,6 +163,8 @@ public sealed class MainForm : Form
         choose.Left=L(arabic?20:354);pathLabel.Left=L(arabic?134:20);
         pathLabel.RightToLeft=existing?rtl:RightToLeft.No;pathLabel.TextAlign=ContentAlignment.MiddleLeft;
         browse.Text=existing&&pendingIcon!=null?(video?(arabic?"اختيار الفيديو":"Choose video"):(arabic?"اختيار المجلد":"Choose folder")):(arabic?"اختيار أيقونات":"Choose icons");
+        hideName.Text=arabic?"مسح اسم الفولدر الجديد":"Hide new folder name";
+        hideName.RightToLeft=rtl;hideName.Enabled=!existing&&!busy;hideName.Visible=!existing;
         reset.Text=arabic?"إزالة الأيقونة":"Reset folder icon";
         browse.SetBounds(L(arabic?244:20),L(320),L(216),L(36));reset.SetBounds(L(arabic?20:244),L(320),L(216),L(36));
         footer.Text="Ahmed Roza";footer.TextAlign=ContentAlignment.MiddleLeft;
@@ -219,8 +223,20 @@ public sealed class MainForm : Form
                 }
                 return (created,errors);
             });
+            recentCreated.Clear();recentCreated.AddRange(result.created);
             SetStatus($"Created {result.created.Count} folder(s).",$"تم إنشاء {result.created.Count} مجلد.");
             if(result.errors.Count>0)MessageBox.Show(this,string.Join("\r\n",result.errors.Take(12)),arabic?"ملفات لم تكتمل":"Files not completed",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+        });
+    }
+    async Task HideNames()
+    {
+        if(busy||existing)return;
+        if(recentCreated.Count==0){SetStatus("Create a new folder first, then use this button.","اعمل فولدر جديد الأول، وبعدها اضغط الزر ده.");return;}
+        if(MessageBox.Show(this,arabic?"هنغيّر اسم الفولدر الجديد لمسافات غير مرئية، مش اسم فاضي حقيقي. لو أنشأت أكتر من فولدر، هيتغيروا كلهم. تقدر تسميهم تاني من ويندوز. نكمل؟":"Rename the folders just created to invisible spaces? Windows cannot use a truly empty name. All folders in the last batch will be renamed. You can rename them again in Windows.","icon",MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes)return;
+        await Work(()=>
+        {
+            for(int i=0;i<recentCreated.Count;i++)recentCreated[i]=FolderEngine.HideNewFolderName(recentCreated[i]);
+            recentCreated.Clear();SetStatus("Folder name hidden using invisible spaces.","تم إخفاء اسم الفولدر بمسافات غير مرئية.");return Task.CompletedTask;
         });
     }
     async Task ApplyVideo(string target)
@@ -256,7 +272,7 @@ public sealed class MainForm : Form
         finally{busy=false;foreach(var b in new[]{lang,create,apply,videoBtn,browse,reset,choose,close})b.Enabled=true;drop.Enabled=true;progress.Visible=false;Localize();feedbackTimer.Start();}
     }
     void SetStatus(string en,string ar){statusEn=en;statusAr=ar;status.Text=arabic?ar:en;}
-    void Error(string message)=>MessageBox.Show(this,message,"ايقونة",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+    void Error(string message)=>MessageBox.Show(this,message,"icon",MessageBoxButtons.OK,MessageBoxIcon.Warning);
     protected override void Dispose(bool disposing){if(disposing){feedbackTimer.Dispose();logo.Image?.Dispose();}base.Dispose(disposing);}
     [DllImport("user32.dll")]static extern bool ReleaseCapture();
     [DllImport("user32.dll")]static extern IntPtr SendMessage(IntPtr h,int msg,IntPtr w,IntPtr l);
