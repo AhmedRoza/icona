@@ -63,5 +63,35 @@
     "name": "drive_root_rejected",
     "passed": true,
     "error": ""
+  },
+  {
+    "name": "context_menu_opt_in_roundtrip",
+    "passed": true,
+    "error": ""
+  },
+  {
+    "name": "default_state_has_no_menu_key_written_by_tests",
+    "passed": true,
+    "error": ""
+  },
+  {
+    "name": "update_check_parsing",
+    "passed": true,
+    "error": ""
+  },
+  {
+    "name": "video_moved_into_folder_not_copied",
+    "passed": true,
+    "error": ""
+  },
+  {
+    "name": "video_rejects_non_video",
+    "passed": true,
+    "error": ""
+  },
+  {
+    "name": "update_asset_parsing_and_verify_swap",
+    "passed": true,
+    "error": ""
   }
 ]

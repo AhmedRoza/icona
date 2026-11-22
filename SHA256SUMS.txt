@@ -1,1 +1,1 @@
-f8d4a3a2ef4c88e41846a9f76d2b78890a6ad324bc1ff8c2b554c89b6e731276  ايقونة.exe
+ec50dabf7e215d78126137eb4fed634dbdcfed034c1fea91fe7fc189c4492992  Eqona.exe (release asset, v1.0.2)

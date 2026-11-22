@@ -4,7 +4,7 @@
     <UseWindowsForms>true</UseWindowsForms><EnableWindowsTargeting>true</EnableWindowsTargeting>
     <ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable>
     <ApplicationIcon>AppIcon.ico</ApplicationIcon><ApplicationManifest>app.manifest</ApplicationManifest>
-    <RootNamespace>FolderIcon</RootNamespace><AssemblyName>ايقونة</AssemblyName><Version>1.0.1</Version>
+    <RootNamespace>FolderIcon</RootNamespace><AssemblyName>ايقونة</AssemblyName><Version>1.0.2</Version>
     <Title>ايقونة</Title><Product>ايقونة</Product><Description>Portable folder icon tool</Description>
     <PublishSingleFile>true</PublishSingleFile><SelfContained>true</SelfContained>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
