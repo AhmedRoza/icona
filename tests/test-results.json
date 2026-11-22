@@ -25,6 +25,21 @@
     "error": ""
   },
   {
+    "name": "exe_and_dll_icon_extraction_without_execution",
+    "passed": true,
+    "error": ""
+  },
+  {
+    "name": "batch_export_keeps_sources_and_avoids_overwrites",
+    "passed": true,
+    "error": ""
+  },
+  {
+    "name": "themes_match_language_and_keep_controls_readable",
+    "passed": true,
+    "error": ""
+  },
+  {
     "name": "non_square_center_crop_stretch_pixels",
     "passed": true,
     "error": ""

@@ -8,11 +8,12 @@ public enum ImageFit { Center, Crop, Stretch }
 
 public static class ImageConverter
 {
-    public static readonly string[] Extensions = [".ico", ".png", ".jpg", ".jpeg", ".webp"];
+    public static readonly string[] Extensions = [".ico", ".png", ".jpg", ".jpeg", ".webp", ".exe", ".dll"];
     public static bool IsSupported(string path) => Extensions.Contains(Path.GetExtension(path).ToLowerInvariant());
     public static byte[] ToIcon(string path, ImageFit fit=ImageFit.Stretch)
     {
-        if (!IsSupported(path)) throw new InvalidDataException("Use ICO, PNG, JPG or WEBP.");
+        if (!IsSupported(path)) throw new InvalidDataException("Use ICO, PNG, JPG, WEBP, EXE or DLL.");
+        if(Path.GetExtension(path).Equals(".exe",StringComparison.OrdinalIgnoreCase)||Path.GetExtension(path).Equals(".dll",StringComparison.OrdinalIgnoreCase))return IconExtractor.Extract(path);
         if (new FileInfo(path).Length > 64L*1024*1024) throw new InvalidDataException("Image exceeds the 64 MB safety limit.");
         if (Path.GetExtension(path).Equals(".ico",StringComparison.OrdinalIgnoreCase))
         {

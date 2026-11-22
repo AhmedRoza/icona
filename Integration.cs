@@ -57,15 +57,15 @@ public static class UpdateCheck
             }
         return new UpdateInfo(latest, url, asset, sha, size);
     }
+    public static async Task<UpdateInfo?> QueryAsync(Version current)
+    {
+        using var http=new HttpClient{Timeout=TimeSpan.FromSeconds(8)};
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("icon-UpdateCheck");
+        return ParseNewer(await http.GetStringAsync(Api),current);
+    }
     public static async Task<UpdateInfo?> CheckAsync(Version current)
     {
-        try
-        {
-            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
-            http.DefaultRequestHeaders.UserAgent.ParseAdd("FolderIcon-UpdateCheck");
-            return ParseNewer(await http.GetStringAsync(Api), current);
-        }
-        catch { return null; }
+        try{return await QueryAsync(current);}catch{return null;}
     }
     public static bool CanSelfUpdate(UpdateInfo i) => i.assetUrl != null && i.sha256 != null && i.size > 1_000_000;
 

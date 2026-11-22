@@ -37,6 +37,36 @@ internal static class SelfTests
             File.WriteAllBytes(Path.Combine(root,"converted-"+ext+".ico"),ico);baseIcon??=ico;
             if(ext!="ico")Check(BitConverter.ToUInt16(ico,4)==7,"Expected seven ICO sizes including 256px");
         });
+        Test("exe_and_dll_icon_extraction_without_execution",()=>
+        {
+            string self=Environment.ProcessPath!;byte[] ico=ImageConverter.ToIcon(self);ImageConverter.ValidateIco(ico);
+            Check(BitConverter.ToUInt16(ico,4)==7,"EXE not seven sizes");
+            string dll=Path.Combine(root,"test-icon.dll");File.Copy(self,dll);byte[] second=ImageConverter.ToIcon(dll);ImageConverter.ValidateIco(second);
+            string bad=Path.Combine(root,"not-a-program.dll");File.WriteAllText(bad,"not a PE file");bool rejected=false;try{ImageConverter.ToIcon(bad);}catch(InvalidDataException){rejected=true;}Check(rejected,"Accepted iconless file");
+            File.WriteAllBytes(Path.Combine(root,"extracted.ico"),ico);
+        });
+        Test("batch_export_keeps_sources_and_avoids_overwrites",()=>
+        {
+            string source=Path.Combine(root,"batch-source");Directory.CreateDirectory(source);
+            foreach(string ext in new[]{"png","jpg","ico"})File.Copy(Path.Combine(root,"fixtures","sample."+ext),Path.Combine(source,"same."+ext));
+            File.WriteAllText(Path.Combine(source,"bad.png"),"invalid");File.WriteAllText(Path.Combine(source,"keep.txt"),"keep");
+            Directory.CreateDirectory(Path.Combine(source,"child"));File.Copy(Path.Combine(root,"fixtures","sample.png"),Path.Combine(source,"child","nested.png"));
+            var result=BatchExport.Run(source,root,ImageFit.Center);Check(result.count==3&&result.errors.Count==1,"Wrong batch counts");
+            Check(Directory.GetFiles(result.folder,"*.ico").Length==3,"Duplicate bases overwritten");
+            foreach(string output in Directory.GetFiles(result.folder))ImageConverter.ValidateIco(File.ReadAllBytes(output));
+            Check(Directory.GetFiles(source).Length==5&&File.ReadAllText(Path.Combine(source,"keep.txt"))=="keep","Sources changed");
+            var second=BatchExport.Run(source,root,ImageFit.Stretch);Check(second.folder!=result.folder,"Export reused output folder");
+        });
+        Test("themes_match_language_and_keep_controls_readable",()=>
+        {
+            using var form=new MainForm();var flags=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
+            foreach(bool ar in new[]{false,true})foreach(bool light in new[]{false,true})
+            {
+                typeof(MainForm).GetField("arabic",flags)!.SetValue(form,ar);typeof(MainForm).GetField("light",flags)!.SetValue(form,light);typeof(MainForm).GetMethod("Localize",flags)!.Invoke(form,null);
+                Check(form.BackColor==(light?Color.White:Color.Black),"Not white/AMOLED");
+                foreach(string name in new[]{"batchExport","checkNow","refreshIcons","theme"}){var button=(Button)typeof(MainForm).GetField(name,flags)!.GetValue(form)!;Check(button.Text.Length>0,"Missing label");Check(button.BackColor!=button.ForeColor,"No contrast");}
+            }
+        });
         Test("non_square_center_crop_stretch_pixels",()=>
         {
             using var wide=new Bitmap(200,100);

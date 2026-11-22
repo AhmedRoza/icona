@@ -4,7 +4,7 @@ C#: .NET 10, WinForms
 Build SDK: 10.0.404
 Bundled runtime: 10.0.15
 Native WEBP decoder: libwebp 1.6.0, x64 MinGW GCC 10-posix, static C runtime
-Tests: Wine 11.0, not native Windows. 22/22 automated checks passed.
+Tests: Wine 11.0, not native Windows. 25/25 automated checks passed.
 GUI checks for v1.0.3: English/Arabic layout, real file picker, create folder, hide-name button and confirmation.
 Name hiding uses non-breaking spaces, not a truly empty name. Collision handling uses additional invisible spaces.
 Only the last batch of new folders from this app session is affected; existing folders and video mode are unchanged.
@@ -12,3 +12,8 @@ Wine Explorer shows blank folder names. Native Windows Explorer icon rendering/c
 v1.0.3 renames the app/window/executable metadata to icon and adds the hide-name button.
 All v1.0.2 features remain: opt-in context menu, verified self-update, folder drag/drop, icon store, video moved into an icon folder without copying.
 Non-square image options: Center (transparent padding), Crop (centered square crop), Stretch (default). Applies to PNG/JPG/WEBP; existing ICO files are preserved. Pixel checks cover both portrait and landscape inputs.
+EXE/DLL inputs: extracts first icon resource without running the selected program, builds seven ICO frames.
+Folder to ICO: top-level images only, fresh output directory, duplicate basenames get suffixes, sources unchanged.
+Manual update check has explicit up-to-date/error/newer-version status.
+Themes: AMOLED black / white, saved per user. Lightweight button-hover color transitions respect Windows reduced-animation settings. No new image assets, fonts, libraries or frameworks.
+Refresh icons: non-disruptive ie4uinit -show plus shell notification, no Explorer restart or database-file deletion. On Wine only shell-notify fallback was tested; native Windows utility behavior remains unverified.

@@ -23,10 +23,17 @@ internal static class Program
 
 public sealed class MainForm : Form
 {
-    static readonly Color Bg=Color.FromArgb(17,20,27), Card=Color.FromArgb(25,30,40), Muted=Color.FromArgb(157,167,186), Gold=Color.FromArgb(235,192,102);
+    bool light;
+    Color Bg=>light?Color.White:Color.Black;
+    Color Card=>light?Color.FromArgb(243,244,247):Color.FromArgb(18,20,25);
+    Color Muted=>light?Color.FromArgb(89,95,108):Color.FromArgb(157,167,186);
+    Color Gold=>light?Color.FromArgb(130,86,12):Color.FromArgb(235,192,102);
+    Color Ink=>light?Color.FromArgb(24,27,34):Color.White;
+    readonly System.Windows.Forms.Timer hoverTimer=new(){Interval=16};
+    readonly Dictionary<Button,Color> baseColors=new(),hoverTargets=new();
     bool arabic, existing, video, busy, loaded; string output=Path.GetDirectoryName(Environment.ProcessPath) ?? AppContext.BaseDirectory;
     string? pendingIcon; readonly string settings=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"FolderIcon","language.txt");
-    readonly Button lang=new(), close=new(), minimize=new(), create=new(), apply=new(), browse=new(), reset=new(), choose=new(), videoBtn=new(), hideName=new();
+    readonly Button lang=new(), close=new(), minimize=new(), create=new(), apply=new(), browse=new(), reset=new(), choose=new(), videoBtn=new(), hideName=new(), batchExport=new(),checkNow=new(),theme=new(),refreshIcons=new();
     readonly List<string> recentCreated=new();
     readonly Panel resizePanel=new();readonly Label resizeLabel=new();
     readonly RadioButton fitCenter=new(),fitCrop=new(),fitStretch=new();ImageFit imageFit=ImageFit.Stretch;
@@ -41,7 +48,8 @@ public sealed class MainForm : Form
         this.startFolder=startFolder;
         arabic=CultureInfo.CurrentUICulture.TwoLetterISOLanguageName=="ar";
         try {string s=File.ReadAllText(settings).Trim(); if(s is "ar" or "en") arabic=s=="ar";}catch{}
-        Text="icon"; ClientSize=new Size(480,626); AutoScaleMode=AutoScaleMode.Dpi;
+        try{light=File.ReadAllText(settings+".theme").Trim()=="light";}catch{}
+        Text="icon"; ClientSize=new Size(480,670); AutoScaleMode=AutoScaleMode.Dpi;
         AutoScaleDimensions=new SizeF(96,96);
         FormBorderStyle=FormBorderStyle.None; StartPosition=FormStartPosition.CenterScreen; BackColor=Bg; ForeColor=Color.White;
         Font=new Font("Segoe UI",9); DoubleBuffered=true;
@@ -51,6 +59,8 @@ public sealed class MainForm : Form
         title.Font=new Font("Segoe UI",15,FontStyle.Bold); title.SetBounds(76,17,200,28); Controls.Add(title);
         subtitle.ForeColor=Muted; subtitle.SetBounds(76,47,250,21); Controls.Add(subtitle);
         ButtonBase(lang,"AR",new Rectangle(340,23,48,28),Card); lang.Click+=(_,_)=>{arabic=!arabic;try{Directory.CreateDirectory(Path.GetDirectoryName(settings)!);File.WriteAllText(settings,arabic?"ar":"en");}catch{} Localize();};
+        ButtonBase(theme,"",new Rectangle(287,23,42,28),Card);theme.Click+=(_,_)=>{light=!light;try{Directory.CreateDirectory(Path.GetDirectoryName(settings)!);File.WriteAllText(settings+".theme",light?"light":"dark");}catch{}Localize();};
+        hoverTimer.Tick+=(_,_)=>TickHover();
         ButtonBase(minimize,"-",new Rectangle(397,20,29,30),Bg); minimize.AccessibleName="Minimize"; minimize.Click+=(_,_)=>WindowState=FormWindowState.Minimized;
         ButtonBase(close,"×",new Rectangle(435,20,28,30),Bg); close.Font=new Font("Segoe UI",16); close.AccessibleName="Close"; close.Click+=(_,_)=>{if(!busy)Close();};
         foreach(Control c in new Control[]{this,title,subtitle,logo})c.MouseDown+=DragWindow;
@@ -75,17 +85,20 @@ public sealed class MainForm : Form
         fitCenter.CheckedChanged+=(_,_)=>{if(fitCenter.Checked)imageFit=ImageFit.Center;};
         fitCrop.CheckedChanged+=(_,_)=>{if(fitCrop.Checked)imageFit=ImageFit.Crop;};
         fitStretch.CheckedChanged+=(_,_)=>{if(fitStretch.Checked)imageFit=ImageFit.Stretch;};
-        progress.SetBounds(20,479,440,3);progress.Style=ProgressBarStyle.Marquee;progress.Visible=false;Controls.Add(progress);
-        status.ForeColor=Muted;status.AutoEllipsis=true;status.SetBounds(20,487,440,21);Controls.Add(status);
-        line.BackColor=Color.FromArgb(40,46,58);line.SetBounds(20,579,440,1);Controls.Add(line);
-        footer.ForeColor=Muted;footer.Font=new Font("Segoe UI",8);footer.SetBounds(20,593,190,18);Controls.Add(footer);
-        Link(whatsapp,"WhatsApp",new Rectangle(274,591,83,23),"https://wa.me/201095064150");
-        Link(instagram,"Instagram",new Rectangle(370,591,90,23),"https://www.instagram.com/ahmed_roza_");
-        menuBox.AutoSize=false;menuBox.SetBounds(20,518,300,24);menuBox.ForeColor=Color.White;menuBox.Cursor=Cursors.Hand;menuBox.FlatStyle=FlatStyle.Flat;
+        ButtonBase(batchExport,"",new Rectangle(20,477,140,32),Card);batchExport.Click+=async(_,_)=>await ExportImageFolder();
+        ButtonBase(checkNow,"",new Rectangle(170,477,140,32),Card);checkNow.Click+=async(_,_)=>await CheckUpdate(true);
+        ButtonBase(refreshIcons,"",new Rectangle(320,477,140,32),Card);refreshIcons.Click+=async(_,_)=>await Work(async()=>{bool ran=await ShellRefresh.Run();SetStatus(ran?"Icon refresh requested. Explorer stays open.":"Shell notified. Windows cache utility is unavailable.",ran?"تم طلب تحديث الأيقونات بدون إغلاق المجلدات.":"تم تنبيه الواجهة. أداة كاش ويندوز غير متاحة.");});
+        progress.SetBounds(20,523,440,3);progress.Style=ProgressBarStyle.Marquee;progress.Visible=false;Controls.Add(progress);
+        status.ForeColor=Muted;status.AutoEllipsis=true;status.SetBounds(20,531,440,21);Controls.Add(status);
+        line.BackColor=Color.FromArgb(40,46,58);line.SetBounds(20,623,440,1);Controls.Add(line);
+        footer.ForeColor=Muted;footer.Font=new Font("Segoe UI",8);footer.SetBounds(20,637,190,18);Controls.Add(footer);
+        Link(whatsapp,"WhatsApp",new Rectangle(274,635,83,23),"https://wa.me/201095064150");
+        Link(instagram,"Instagram",new Rectangle(370,635,90,23),"https://www.instagram.com/ahmed_roza_");
+        menuBox.AutoSize=false;menuBox.SetBounds(20,562,300,24);menuBox.ForeColor=Color.White;menuBox.Cursor=Cursors.Hand;menuBox.FlatStyle=FlatStyle.Flat;
         try{menuBox.Checked=ExplorerMenu.IsEnabled();}catch{}
         menuBox.CheckedChanged+=(_,_)=>ToggleMenu();Controls.Add(menuBox);
-        Link(store,"متجر ايقونات",new Rectangle(340,518,120,23),"https://www.iconarchive.com/");
-        update.Visible=false;update.AutoEllipsis=true;update.SetBounds(20,548,440,23);update.LinkColor=Gold;update.ActiveLinkColor=Color.White;update.VisitedLinkColor=Gold;update.Cursor=Cursors.Hand;
+        Link(store,"متجر ايقونات",new Rectangle(340,562,120,23),"https://www.iconarchive.com/");
+        update.Visible=false;update.AutoEllipsis=true;update.SetBounds(20,592,440,23);update.LinkColor=Gold;update.ActiveLinkColor=Color.White;update.VisitedLinkColor=Gold;update.Cursor=Cursors.Hand;
         update.LinkClicked+=async(_,_)=>await DoUpdate();Controls.Add(update);
         feedbackTimer.Tick+=(_,_)=>{feedbackTimer.Stop();SetStatus("Ready. Your original images stay unchanged.","جاهز. ملفات الصور الأصلية مش هتتغير.");};
         FormClosing+=(_,e)=>{if(busy)e.Cancel=true;};
@@ -96,6 +109,39 @@ public sealed class MainForm : Form
         b.Text=text;b.Bounds=bounds;b.BackColor=color;b.ForeColor=Color.White;b.FlatStyle=FlatStyle.Flat;b.FlatAppearance.BorderSize=0;
         b.Cursor=Cursors.Hand;b.Font=new Font("Segoe UI",9,FontStyle.Bold);b.UseVisualStyleBackColor=false;Controls.Add(b);
         b.Resize+=(_,_)=>Round(b,9);Round(b,9);
+        baseColors[b]=color;b.MouseEnter+=(_,_)=>{if(baseColors.TryGetValue(b,out var normal))AnimateHover(b,Blend(normal,light?Color.Black:Color.White,light?.07:.10));};
+        b.MouseLeave+=(_,_)=>{if(baseColors.TryGetValue(b,out var normal))AnimateHover(b,normal);};
+    }
+    static Color Blend(Color a,Color b,double p)=>Color.FromArgb((int)(a.R+(b.R-a.R)*p),(int)(a.G+(b.G-a.G)*p),(int)(a.B+(b.B-a.B)*p));
+    void AnimateHover(Button b,Color target){if(!SystemInformation.IsMenuAnimationEnabled){b.BackColor=target;return;}hoverTargets[b]=target;hoverTimer.Start();}
+    void TickHover()
+    {
+        foreach(var b in hoverTargets.Keys.ToArray())
+        {
+            Color target=hoverTargets[b],current=b.BackColor;
+            if(Math.Abs(current.R-target.R)+Math.Abs(current.G-target.G)+Math.Abs(current.B-target.B)<8){b.BackColor=target;hoverTargets.Remove(b);}
+            else b.BackColor=Blend(current,target,.3);
+        }
+        if(hoverTargets.Count==0)hoverTimer.Stop();
+    }
+    void ApplyTheme()
+    {
+        hoverTimer.Stop();hoverTargets.Clear();BackColor=Bg;ForeColor=Ink;resizePanel.BackColor=Bg;
+        foreach(var label in new[]{subtitle,pathLabel,status,footer,resizeLabel})label.ForeColor=Muted;
+        title.ForeColor=Ink;menuBox.ForeColor=Ink;
+        foreach(var r in new[]{fitCenter,fitCrop,fitStretch})r.ForeColor=Ink;
+        foreach(var b in new[]{lang,theme,choose,reset,hideName,batchExport,checkNow,refreshIcons}){b.BackColor=Card;b.ForeColor=Ink;}
+        reset.ForeColor=light?Color.FromArgb(165,50,40):Color.FromArgb(241,163,153);
+        close.BackColor=minimize.BackColor=Bg;close.ForeColor=minimize.ForeColor=Ink;
+        Color on=light?Color.FromArgb(248,233,198):Color.FromArgb(65,55,36);
+        create.BackColor=!existing?on:Card;apply.BackColor=existing&&!video?on:Card;videoBtn.BackColor=video?on:Card;
+        create.ForeColor=!existing?Gold:Muted;apply.ForeColor=existing&&!video?Gold:Muted;videoBtn.ForeColor=video?Gold:Muted;
+        browse.BackColor=Gold;browse.ForeColor=light?Color.White:Color.Black;
+        foreach(var l in new[]{whatsapp,instagram,store,update}){l.LinkColor=Gold;l.VisitedLinkColor=Gold;l.ActiveLinkColor=Ink;}
+        line.BackColor=light?Color.FromArgb(219,222,229):Color.FromArgb(40,46,58);
+        drop.BackColor=Card;drop.ForeColor=Gold;drop.Light=light;drop.Invalidate();
+        foreach(var b in baseColors.Keys.ToArray())baseColors[b]=b.BackColor;
+        theme.Text=arabic?(light?"أسود":"أبيض"):(light?"Dark":"Light");theme.AccessibleName=arabic?(light?"الوضع الأسود":"الوضع الأبيض"):(light?"AMOLED black theme":"White theme");
     }
     static void Round(Control control,int radius)
     {
@@ -120,11 +166,19 @@ public sealed class MainForm : Form
             SetStatus(menuBox.Checked?"Right-click menu added for this user.":"Right-click menu removed.",menuBox.Checked?"تمت إضافة القائمة بالكليك يمين.":"تمت إزالة القائمة.");}
         catch(Exception e){togglingMenu=true;menuBox.Checked=!menuBox.Checked;togglingMenu=false;Error(e.Message);}
     }
-    async Task CheckUpdate()
+    async Task CheckUpdate(bool manual=false)
     {
-        var current=Assembly.GetExecutingAssembly().GetName().Version??new Version(1,0,0);
-        var result=await UpdateCheck.CheckAsync(current);if(result==null||IsDisposed)return;
-        updateInfo=result;update.Tag=result.version.ToString(3);update.Visible=true;Localize();
+        if(manual&&busy)return;if(manual){feedbackTimer.Stop();SetStatus("Checking for updates...","جاري التحقق من التحديثات...");}checkNow.Enabled=false;
+        try
+        {
+            var current=Assembly.GetExecutingAssembly().GetName().Version??new Version(1,0,0);
+            var result=manual?await UpdateCheck.QueryAsync(current):await UpdateCheck.CheckAsync(current);if(IsDisposed)return;
+            if(result==null){if(manual)SetStatus("You are using the latest version.","أنت بتستخدم أحدث إصدار.");return;}
+            updateInfo=result;update.Tag=result.version.ToString(3);update.Visible=true;Localize();
+            if(manual)SetStatus("Update available. Use the download link below.","فيه تحديث جديد. اضغط رابط التحميل اللي تحت.");
+        }
+        catch{if(manual&&!IsDisposed)SetStatus("Could not check. Check your internet and try again.","تعذر التحقق. راجع الإنترنت وحاول تاني.");}
+        finally{if(!IsDisposed)checkNow.Enabled=!busy;}
     }
     async Task DoUpdate()
     {
@@ -157,6 +211,7 @@ public sealed class MainForm : Form
         title.TextAlign=subtitle.TextAlign=ContentAlignment.MiddleLeft;
         logo.Left=L(arabic?416:20);lang.Left=L(arabic?98:340);minimize.Left=L(arabic?57:397);close.Left=L(arabic?20:435);
         title.Left=L(arabic?215:76);title.Width=L(arabic?188:200);subtitle.Left=L(76);subtitle.Width=L(arabic?327:250);
+        theme.Left=L(arabic?151:280);theme.Width=L(52);
         lang.Text=arabic?"EN":"AR";lang.AccessibleName=arabic?"Switch to English":"التبديل للعربية";
         create.Text=arabic?"مجلد جديد":"New folder";apply.Text=arabic?"مجلد موجود":"Existing folder";videoBtn.Text=arabic?"فيديو في فولدر":"Video folder";
         create.SetBounds(L(arabic?320:20),L(86),L(140),L(34));apply.SetBounds(L(170),L(86),L(140),L(34));videoBtn.SetBounds(L(arabic?20:320),L(86),L(140),L(34));
@@ -166,13 +221,18 @@ public sealed class MainForm : Form
         videoBtn.BackColor=video?on:Card;videoBtn.ForeColor=video?Gold:Muted;
         drop.Arabic=arabic;
         drop.Headline=existing&&pendingIcon!=null?(video?(arabic?"دلوقتي اسحب الفيديو هنا":"Now drop your video here"):(arabic?"دلوقتي اسحب المجلد هنا":"Now drop your folder here")):(arabic?"اسحب الأيقونات هنا":"Drop your icons here");
-        drop.Description=existing&&pendingIcon!=null?Path.GetFileName(pendingIcon):(arabic?"أو اضغط لاختيار ملف  •  ICO / PNG / JPG / WEBP":"or click to browse  •  ICO / PNG / JPG / WEBP");
+        drop.Description=existing&&pendingIcon!=null?Path.GetFileName(pendingIcon):(arabic?"أو اضغط لاختيار ملف  •  ICO / PNG / JPG / WEBP / EXE / DLL":"or click to browse  •  ICO / PNG / JPG / WEBP / EXE / DLL");
         drop.Caption=video?(arabic?"صورة واحدة، ثم فيديو واحد":"One image, then one video"):existing?(arabic?"أيقونة واحدة، ثم مجلد واحد":"One icon, then one existing folder"):(arabic?"كل أيقونة تتحول لمجلد باسمها":"One folder per icon, named after the file");drop.Invalidate();
         choose.Text=arabic?"تغيير المسار":"Change path";choose.Enabled=!existing&&!busy;
         pathLabel.Text=video?(arabic?"الفيديو هيتنقل (مش هيتنسخ) جوه فولدر جديد باسمه":"The video is moved, not copied, into a new folder named after it"):existing?(arabic?"ملفات المجلد الحالية تفضل زي ما هي":"Your existing files stay where they are"):output;
         choose.Left=L(arabic?20:354);pathLabel.Left=L(arabic?134:20);
         pathLabel.RightToLeft=existing?rtl:RightToLeft.No;pathLabel.TextAlign=ContentAlignment.MiddleLeft;
         browse.Text=existing&&pendingIcon!=null?(video?(arabic?"اختيار الفيديو":"Choose video"):(arabic?"اختيار المجلد":"Choose folder")):(arabic?"اختيار أيقونات":"Choose icons");
+        batchExport.Text=arabic?"تحويل فولدر صور لأيقونات":"Folder to ICO";
+        refreshIcons.Text=arabic?"تحديث الأيقونات":"Refresh icons";
+        checkNow.Text=arabic?"التحقق من التحديثات":"Check updates";
+        foreach(var button in new[]{batchExport,checkNow,refreshIcons})button.RightToLeft=rtl;
+        batchExport.Left=L(arabic?320:20);checkNow.Left=L(170);refreshIcons.Left=L(arabic?20:320);
         resizeLabel.Text=arabic?"لو الصورة مش مربعة:":"If the source image is not squared:";
         resizeLabel.RightToLeft=rtl;
         fitCenter.Text=arabic?"توسيط":"Center";fitCrop.Text=arabic?"قص":"Crop";fitStretch.Text=arabic?"تمديد":"Stretch";
@@ -188,7 +248,7 @@ public sealed class MainForm : Form
         menuBox.Text=arabic?"إضافة \"تغيير الأيقونة\" لقائمة الكليك يمين":"Add to right-click menu";menuBox.RightToLeft=rtl;
         menuBox.Left=L(arabic?160:20);menuBox.Width=L(300);store.Left=L(arabic?20:340);store.Width=L(120);store.RightToLeft=rtl;
         if(update.Visible){update.Text=(arabic?"تحديث جديد متاح: ":"Update available: v")+update.Tag+(arabic?"  (اضغط للتحميل)":" (click to download)");update.RightToLeft=rtl;}
-        status.Text=arabic?statusAr:statusEn;status.TextAlign=ContentAlignment.MiddleLeft;
+        status.Text=arabic?statusAr:statusEn;status.TextAlign=ContentAlignment.MiddleLeft;ApplyTheme();
     }
     static string[] Paths(DragEventArgs e)=>e.Data?.GetData(DataFormats.FileDrop) as string[] ?? [];
     void DragIn(object? sender,DragEventArgs e)
@@ -210,7 +270,7 @@ public sealed class MainForm : Form
             using var folder=new FolderBrowserDialog{Description=arabic?"اختار المجلد المطلوب":"Choose existing folder",UseDescriptionForTitle=true};
             if(folder.ShowDialog(this)==DialogResult.OK)await ApplyExisting(folder.SelectedPath);return;
         }
-        using var dialog=new OpenFileDialog{Filter="Icons & images|*.ico;*.png;*.jpg;*.jpeg;*.webp",Multiselect=!existing,Title=video?(arabic?"اختيار صورة الغلاف":"Choose cover image"):(arabic?"اختيار الأيقونات":"Choose icons")};
+        using var dialog=new OpenFileDialog{Filter="Icons & images|*.ico;*.png;*.jpg;*.jpeg;*.webp;*.exe;*.dll",Multiselect=!existing,Title=video?(arabic?"اختيار صورة الغلاف":"Choose cover image"):(arabic?"اختيار الأيقونات":"Choose icons")};
         if(dialog.ShowDialog(this)==DialogResult.OK)await HandlePaths(dialog.FileNames);
     }
     async Task HandlePaths(string[] paths)
@@ -243,6 +303,20 @@ public sealed class MainForm : Form
             if(result.errors.Count>0)MessageBox.Show(this,string.Join("\r\n",result.errors.Take(12)),arabic?"ملفات لم تكتمل":"Files not completed",MessageBoxButtons.OK,MessageBoxIcon.Warning);
         });
     }
+    async Task ExportImageFolder()
+    {
+        if(busy)return;
+        using var source=new FolderBrowserDialog{Description=arabic?"اختار فولدر الصور (بدون المجلدات الفرعية)":"Choose image folder (not recursive)",UseDescriptionForTitle=true};
+        if(source.ShowDialog(this)!=DialogResult.OK)return;
+        using var dest=new FolderBrowserDialog{Description=arabic?"اختار مكان الحفظ. هنعمل فولدر جديد بدون استبدال ملفاتك":"Choose output location. A new folder is created; nothing is overwritten.",UseDescriptionForTitle=true};
+        if(dest.ShowDialog(this)!=DialogResult.OK)return;
+        await Work(async()=>
+        {
+            var result=await Task.Run(()=>BatchExport.Run(source.SelectedPath,dest.SelectedPath,imageFit));
+            SetStatus($"Exported {result.count} ICO file(s).",$"تم حفظ {result.count} ملف ICO.");
+            MessageBox.Show(this,(arabic?"مكان الحفظ: ":"Saved in: ")+result.folder+(result.errors.Count>0?"\r\n\r\n"+string.Join("\r\n",result.errors.Take(10)):""),"icon",MessageBoxButtons.OK,result.errors.Count>0?MessageBoxIcon.Warning:MessageBoxIcon.Information);
+        });
+    }
     async Task HideNames()
     {
         if(busy||existing)return;
@@ -262,7 +336,7 @@ public sealed class MainForm : Form
     async Task FolderFlow(string folder)
     {
         if(busy)return;SetMode(true);
-        using var dialog=new OpenFileDialog{Filter="Icons & images|*.ico;*.png;*.jpg;*.jpeg;*.webp",Title=(arabic?"اختار أيقونة للمجلد: ":"Choose icon for: ")+Path.GetFileName(folder.TrimEnd('\\','/'))};
+        using var dialog=new OpenFileDialog{Filter="Icons & images|*.ico;*.png;*.jpg;*.jpeg;*.webp;*.exe;*.dll",Title=(arabic?"اختار أيقونة للمجلد: ":"Choose icon for: ")+Path.GetFileName(folder.TrimEnd('\\','/'))};
         if(dialog.ShowDialog(this)==DialogResult.OK&&ImageConverter.IsSupported(dialog.FileName)){pendingIcon=dialog.FileName;await ApplyExisting(folder);}
         else Localize();
     }
@@ -281,14 +355,14 @@ public sealed class MainForm : Form
     }
     async Task Work(Func<Task> action)
     {
-        busy=true;resizePanel.Enabled=false;feedbackTimer.Stop();foreach(var b in new[]{lang,create,apply,videoBtn,browse,reset,choose,close})b.Enabled=false;
+        busy=true;resizePanel.Enabled=false;feedbackTimer.Stop();foreach(var b in new[]{lang,create,apply,videoBtn,browse,reset,choose,close,batchExport,checkNow,theme,refreshIcons})b.Enabled=false;
         progress.Visible=true;drop.Enabled=false;SetStatus("Working...","جاري التنفيذ...");
         try{await action();}catch(Exception e){Error((arabic?"تعذر إكمال العملية. ":"Could not complete the operation. ")+e.Message);SetStatus("Not completed. Check the selected files and permissions.","العملية لم تكتمل. راجع الملفات والصلاحيات.");}
-        finally{busy=false;resizePanel.Enabled=true;foreach(var b in new[]{lang,create,apply,videoBtn,browse,reset,choose,close})b.Enabled=true;drop.Enabled=true;progress.Visible=false;Localize();feedbackTimer.Start();}
+        finally{busy=false;resizePanel.Enabled=true;foreach(var b in new[]{lang,create,apply,videoBtn,browse,reset,choose,close,batchExport,checkNow,theme,refreshIcons})b.Enabled=true;drop.Enabled=true;progress.Visible=false;Localize();feedbackTimer.Start();}
     }
     void SetStatus(string en,string ar){statusEn=en;statusAr=ar;status.Text=arabic?ar:en;}
     void Error(string message)=>MessageBox.Show(this,message,"icon",MessageBoxButtons.OK,MessageBoxIcon.Warning);
-    protected override void Dispose(bool disposing){if(disposing){feedbackTimer.Dispose();logo.Image?.Dispose();}base.Dispose(disposing);}
+    protected override void Dispose(bool disposing){if(disposing){hoverTimer.Dispose();feedbackTimer.Dispose();logo.Image?.Dispose();}base.Dispose(disposing);}
     [DllImport("user32.dll")]static extern bool ReleaseCapture();
     [DllImport("user32.dll")]static extern IntPtr SendMessage(IntPtr h,int msg,IntPtr w,IntPtr l);
     [DllImport("dwmapi.dll")]static extern int DwmSetWindowAttribute(IntPtr h,int a,ref int value,int size);
@@ -296,6 +370,7 @@ public sealed class MainForm : Form
 
 public sealed class DropCard : Control
 {
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)] public bool Light{get;set;}
     bool hover; [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)] public bool Hover{get=>hover;set{hover=value;Invalidate();}}
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)] public bool Arabic{get;set;} [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)] public string Headline{get;set;}="";[System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)] public string Description{get;set;}="";[System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)] public string Caption{get;set;}="";
     public DropCard(){SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.Selectable,true);TabStop=true;Cursor=Cursors.Hand;AccessibleRole=AccessibleRole.PushButton;AccessibleName="Drop icons or click to choose files";}
@@ -304,14 +379,14 @@ public sealed class DropCard : Control
         int S(int n)=>(int)Math.Round(n*DeviceDpi/96.0);
         var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;
         using var path=new GraphicsPath();int d=S(22);path.AddArc(1,1,d,d,180,90);path.AddArc(Width-d-2,1,d,d,270,90);path.AddArc(Width-d-2,Height-d-2,d,d,0,90);path.AddArc(1,Height-d-2,d,d,90,90);path.CloseFigure();
-        using var fill=new SolidBrush(Hover?Color.FromArgb(42,39,32):BackColor);g.FillPath(fill,path);
+        using var fill=new SolidBrush(Hover?(Light?Color.FromArgb(248,233,198):Color.FromArgb(42,39,32)):BackColor);g.FillPath(fill,path);
         using var pen=new Pen(Hover||Focused?ForeColor:Color.FromArgb(67,73,86),1.2f){DashStyle=DashStyle.Dash};g.DrawPath(pen,path);
         using var plus=new Pen(ForeColor,2.3f){StartCap=LineCap.Round,EndCap=LineCap.Round};g.DrawLine(plus,Width/2-S(9),S(25),Width/2+S(9),S(25));g.DrawLine(plus,Width/2,S(16),Width/2,S(34));
         var flags=TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix;
         if(Arabic)flags|=TextFormatFlags.RightToLeft;
         using var head=new Font("Segoe UI",12,FontStyle.Bold);using var small=new Font("Segoe UI",8.5f);
-        TextRenderer.DrawText(g,Headline,head,new Rectangle(S(12),S(44),Width-S(24),S(29)),Color.White,flags);
-        TextRenderer.DrawText(g,Description,small,new Rectangle(S(12),S(77),Width-S(24),S(22)),Color.FromArgb(170,179,194),flags);
+        TextRenderer.DrawText(g,Headline,head,new Rectangle(S(12),S(44),Width-S(24),S(29)),Light?Color.FromArgb(24,27,34):Color.White,flags);
+        TextRenderer.DrawText(g,Description,small,new Rectangle(S(12),S(77),Width-S(24),S(22)),Light?Color.FromArgb(89,95,108):Color.FromArgb(170,179,194),flags);
         TextRenderer.DrawText(g,Caption,small,new Rectangle(S(12),S(107),Width-S(24),S(20)),ForeColor,flags);
     }
     protected override void OnGotFocus(EventArgs e){base.OnGotFocus(e);Invalidate();}protected override void OnLostFocus(EventArgs e){base.OnLostFocus(e);Invalidate();}
