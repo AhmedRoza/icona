@@ -28,6 +28,8 @@ public sealed class MainForm : Form
     string? pendingIcon; readonly string settings=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"FolderIcon","language.txt");
     readonly Button lang=new(), close=new(), minimize=new(), create=new(), apply=new(), browse=new(), reset=new(), choose=new(), videoBtn=new(), hideName=new();
     readonly List<string> recentCreated=new();
+    readonly Panel resizePanel=new();readonly Label resizeLabel=new();
+    readonly RadioButton fitCenter=new(),fitCrop=new(),fitStretch=new();ImageFit imageFit=ImageFit.Stretch;
     readonly Label title=new(), subtitle=new(), pathLabel=new(), status=new(), footer=new();
     readonly LinkLabel whatsapp=new(), instagram=new(); readonly PictureBox logo=new(); readonly DropCard drop=new();
     readonly ProgressBar progress=new(); readonly Panel line=new(); readonly System.Windows.Forms.Timer feedbackTimer=new(){Interval=6500};
@@ -39,7 +41,7 @@ public sealed class MainForm : Form
         this.startFolder=startFolder;
         arabic=CultureInfo.CurrentUICulture.TwoLetterISOLanguageName=="ar";
         try {string s=File.ReadAllText(settings).Trim(); if(s is "ar" or "en") arabic=s=="ar";}catch{}
-        Text="icon"; ClientSize=new Size(480,556); AutoScaleMode=AutoScaleMode.Dpi;
+        Text="icon"; ClientSize=new Size(480,626); AutoScaleMode=AutoScaleMode.Dpi;
         AutoScaleDimensions=new SizeF(96,96);
         FormBorderStyle=FormBorderStyle.None; StartPosition=FormStartPosition.CenterScreen; BackColor=Bg; ForeColor=Color.White;
         Font=new Font("Segoe UI",9); DoubleBuffered=true;
@@ -57,25 +59,33 @@ public sealed class MainForm : Form
         drop.SetBounds(20,133,440,139);drop.BackColor=Card;drop.ForeColor=Gold;Controls.Add(drop);
         drop.AllowDrop=true;drop.DragEnter+=DragIn;drop.DragLeave+=(_,_)=>{drop.Hover=false;};drop.DragDrop+=async(_,e)=>{drop.Hover=false;await HandlePaths(Paths(e));};
         drop.Click+=async(_,_)=>await Pick();drop.KeyDown+=async(_,e)=>{if(e.KeyCode is Keys.Enter or Keys.Space){e.Handled=true;await Pick();}};
-        pathLabel.ForeColor=Muted;pathLabel.AutoEllipsis=true;pathLabel.SetBounds(20,282,326,22);Controls.Add(pathLabel);
-        ButtonBase(choose,"",new Rectangle(354,279,106,28),Card);choose.Click+=(_,_)=>{using var dlg=new FolderBrowserDialog{InitialDirectory=output,Description=arabic?"مكان إنشاء المجلدات":"New folders location",UseDescriptionForTitle=true};if(dlg.ShowDialog(this)==DialogResult.OK){output=dlg.SelectedPath;Localize();}};
-        ButtonBase(browse,"",new Rectangle(20,320,216,36),Gold);browse.ForeColor=Bg;browse.Click+=async(_,_)=>await Pick();
-        ButtonBase(reset,"",new Rectangle(244,320,216,36),Card);reset.ForeColor=Color.FromArgb(241,163,153); reset.AllowDrop=true;
+        pathLabel.ForeColor=Muted;pathLabel.AutoEllipsis=true;pathLabel.SetBounds(20,352,326,22);Controls.Add(pathLabel);
+        ButtonBase(choose,"",new Rectangle(354,349,106,28),Card);choose.Click+=(_,_)=>{using var dlg=new FolderBrowserDialog{InitialDirectory=output,Description=arabic?"مكان إنشاء المجلدات":"New folders location",UseDescriptionForTitle=true};if(dlg.ShowDialog(this)==DialogResult.OK){output=dlg.SelectedPath;Localize();}};
+        ButtonBase(browse,"",new Rectangle(20,390,216,36),Gold);browse.ForeColor=Bg;browse.Click+=async(_,_)=>await Pick();
+        ButtonBase(reset,"",new Rectangle(244,390,216,36),Card);reset.ForeColor=Color.FromArgb(241,163,153); reset.AllowDrop=true;
         reset.Click+=async(_,_)=>{using var dlg=new FolderBrowserDialog{Description=arabic?"اختار المجلد لإزالة الأيقونة":"Choose folder to reset",UseDescriptionForTitle=true};if(dlg.ShowDialog(this)==DialogResult.OK)await ResetFolder(dlg.SelectedPath);};
         reset.DragEnter+=(_,e)=>{if(!busy&&Paths(e) is var p&&p.Length==1&&Directory.Exists(p[0]))e.Effect=DragDropEffects.Link;};
         reset.DragDrop+=async(_,e)=>{var p=Paths(e);if(p.Length==1)await ResetFolder(p[0]);};
-        ButtonBase(hideName,"",new Rectangle(20,365,440,32),Card);hideName.Click+=async(_,_)=>await HideNames();
-        progress.SetBounds(20,409,440,3);progress.Style=ProgressBarStyle.Marquee;progress.Visible=false;Controls.Add(progress);
-        status.ForeColor=Muted;status.AutoEllipsis=true;status.SetBounds(20,417,440,21);Controls.Add(status);
-        line.BackColor=Color.FromArgb(40,46,58);line.SetBounds(20,509,440,1);Controls.Add(line);
-        footer.ForeColor=Muted;footer.Font=new Font("Segoe UI",8);footer.SetBounds(20,523,190,18);Controls.Add(footer);
-        Link(whatsapp,"WhatsApp",new Rectangle(274,521,83,23),"https://wa.me/201095064150");
-        Link(instagram,"Instagram",new Rectangle(370,521,90,23),"https://www.instagram.com/ahmed_roza_");
-        menuBox.AutoSize=false;menuBox.SetBounds(20,448,300,24);menuBox.ForeColor=Color.White;menuBox.Cursor=Cursors.Hand;menuBox.FlatStyle=FlatStyle.Flat;
+        ButtonBase(hideName,"",new Rectangle(20,435,440,32),Card);hideName.Click+=async(_,_)=>await HideNames();
+        resizePanel.SetBounds(20,280,440,64);Controls.Add(resizePanel);
+        resizeLabel.SetBounds(0,0,440,23);resizeLabel.ForeColor=Muted;resizePanel.Controls.Add(resizeLabel);
+        var radios=new[]{fitCenter,fitCrop,fitStretch};
+        for(int i=0;i<radios.Length;i++){radios[i].SetBounds(i*147,27,140,25);radios[i].ForeColor=Color.White;radios[i].Cursor=Cursors.Hand;resizePanel.Controls.Add(radios[i]);}
+        fitStretch.Checked=true;
+        fitCenter.CheckedChanged+=(_,_)=>{if(fitCenter.Checked)imageFit=ImageFit.Center;};
+        fitCrop.CheckedChanged+=(_,_)=>{if(fitCrop.Checked)imageFit=ImageFit.Crop;};
+        fitStretch.CheckedChanged+=(_,_)=>{if(fitStretch.Checked)imageFit=ImageFit.Stretch;};
+        progress.SetBounds(20,479,440,3);progress.Style=ProgressBarStyle.Marquee;progress.Visible=false;Controls.Add(progress);
+        status.ForeColor=Muted;status.AutoEllipsis=true;status.SetBounds(20,487,440,21);Controls.Add(status);
+        line.BackColor=Color.FromArgb(40,46,58);line.SetBounds(20,579,440,1);Controls.Add(line);
+        footer.ForeColor=Muted;footer.Font=new Font("Segoe UI",8);footer.SetBounds(20,593,190,18);Controls.Add(footer);
+        Link(whatsapp,"WhatsApp",new Rectangle(274,591,83,23),"https://wa.me/201095064150");
+        Link(instagram,"Instagram",new Rectangle(370,591,90,23),"https://www.instagram.com/ahmed_roza_");
+        menuBox.AutoSize=false;menuBox.SetBounds(20,518,300,24);menuBox.ForeColor=Color.White;menuBox.Cursor=Cursors.Hand;menuBox.FlatStyle=FlatStyle.Flat;
         try{menuBox.Checked=ExplorerMenu.IsEnabled();}catch{}
         menuBox.CheckedChanged+=(_,_)=>ToggleMenu();Controls.Add(menuBox);
-        Link(store,"متجر ايقونات",new Rectangle(340,448,120,23),"https://www.iconarchive.com/");
-        update.Visible=false;update.AutoEllipsis=true;update.SetBounds(20,478,440,23);update.LinkColor=Gold;update.ActiveLinkColor=Color.White;update.VisitedLinkColor=Gold;update.Cursor=Cursors.Hand;
+        Link(store,"متجر ايقونات",new Rectangle(340,518,120,23),"https://www.iconarchive.com/");
+        update.Visible=false;update.AutoEllipsis=true;update.SetBounds(20,548,440,23);update.LinkColor=Gold;update.ActiveLinkColor=Color.White;update.VisitedLinkColor=Gold;update.Cursor=Cursors.Hand;
         update.LinkClicked+=async(_,_)=>await DoUpdate();Controls.Add(update);
         feedbackTimer.Tick+=(_,_)=>{feedbackTimer.Stop();SetStatus("Ready. Your original images stay unchanged.","جاهز. ملفات الصور الأصلية مش هتتغير.");};
         FormClosing+=(_,e)=>{if(busy)e.Cancel=true;};
@@ -163,10 +173,15 @@ public sealed class MainForm : Form
         choose.Left=L(arabic?20:354);pathLabel.Left=L(arabic?134:20);
         pathLabel.RightToLeft=existing?rtl:RightToLeft.No;pathLabel.TextAlign=ContentAlignment.MiddleLeft;
         browse.Text=existing&&pendingIcon!=null?(video?(arabic?"اختيار الفيديو":"Choose video"):(arabic?"اختيار المجلد":"Choose folder")):(arabic?"اختيار أيقونات":"Choose icons");
+        resizeLabel.Text=arabic?"لو الصورة مش مربعة:":"If the source image is not squared:";
+        resizeLabel.RightToLeft=rtl;
+        fitCenter.Text=arabic?"توسيط":"Center";fitCrop.Text=arabic?"قص":"Crop";fitStretch.Text=arabic?"تمديد":"Stretch";
+        foreach(var r in new[]{fitCenter,fitCrop,fitStretch})r.RightToLeft=rtl;
+        fitCenter.Left=L(arabic?294:0);fitCrop.Left=L(147);fitStretch.Left=L(arabic?0:294);
         hideName.Text=arabic?"مسح اسم الفولدر الجديد":"Hide new folder name";
         hideName.RightToLeft=rtl;hideName.Enabled=!existing&&!busy;hideName.Visible=!existing;
         reset.Text=arabic?"إزالة الأيقونة":"Reset folder icon";
-        browse.SetBounds(L(arabic?244:20),L(320),L(216),L(36));reset.SetBounds(L(arabic?20:244),L(320),L(216),L(36));
+        browse.SetBounds(L(arabic?244:20),L(390),L(216),L(36));reset.SetBounds(L(arabic?20:244),L(390),L(216),L(36));
         footer.Text="Ahmed Roza";footer.TextAlign=ContentAlignment.MiddleLeft;
         footer.RightToLeft=RightToLeft.No;footer.TextAlign=arabic?ContentAlignment.MiddleRight:ContentAlignment.MiddleLeft;
         footer.Left=L(arabic?270:20);whatsapp.Left=L(arabic?20:274);instagram.Left=L(arabic?120:370);
@@ -218,7 +233,7 @@ public sealed class MainForm : Form
                 var errors=new List<string>();var created=new List<string>();
                 foreach(var path in paths)
                 {
-                    try{if(!File.Exists(path)||!ImageConverter.IsSupported(path))throw new InvalidDataException("Unsupported file");var bytes=ImageConverter.ToIcon(path);created.Add(FolderEngine.Create(output,path,bytes));}
+                    try{if(!File.Exists(path)||!ImageConverter.IsSupported(path))throw new InvalidDataException("Unsupported file");var bytes=ImageConverter.ToIcon(path,imageFit);created.Add(FolderEngine.Create(output,path,bytes));}
                     catch(Exception e){errors.Add(Path.GetFileName(path)+": "+e.Message);}
                 }
                 return (created,errors);
@@ -242,7 +257,7 @@ public sealed class MainForm : Form
     async Task ApplyVideo(string target)
     {
         if(pendingIcon==null)return;string image=pendingIcon;string folder="";
-        await Work(async()=>{folder=await Task.Run(()=>VideoFolder.Make(target,ImageConverter.ToIcon(image)));pendingIcon=null;Localize();SetStatus("Video moved into its new folder: "+Path.GetFileName(folder),"تم نقل الفيديو لفولدر جديد: "+Path.GetFileName(folder));});
+        await Work(async()=>{folder=await Task.Run(()=>VideoFolder.Make(target,ImageConverter.ToIcon(image,imageFit)));pendingIcon=null;Localize();SetStatus("Video moved into its new folder: "+Path.GetFileName(folder),"تم نقل الفيديو لفولدر جديد: "+Path.GetFileName(folder));});
     }
     async Task FolderFlow(string folder)
     {
@@ -256,7 +271,7 @@ public sealed class MainForm : Form
         if(pendingIcon==null)return;
         if(FolderEngine.HasIconFile(target)&&MessageBox.Show(this,arabic?"المجلد فيه ملف folder.ico بالفعل. استبداله؟ باقي ملفاتك مش هتتغير.":"This folder already contains folder.ico. Replace it? Other files will not change.",Text,MessageBoxButtons.YesNo,MessageBoxIcon.Warning)!=DialogResult.Yes)return;
         string source=pendingIcon;
-        await Work(async()=>{await Task.Run(()=>FolderEngine.Apply(target,ImageConverter.ToIcon(source)));pendingIcon=null;Localize();SetStatus("Folder icon applied.","تم تطبيق الأيقونة على المجلد.");});
+        await Work(async()=>{await Task.Run(()=>FolderEngine.Apply(target,ImageConverter.ToIcon(source,imageFit)));pendingIcon=null;Localize();SetStatus("Folder icon applied.","تم تطبيق الأيقونة على المجلد.");});
     }
     async Task ResetFolder(string folder)
     {
@@ -266,10 +281,10 @@ public sealed class MainForm : Form
     }
     async Task Work(Func<Task> action)
     {
-        busy=true;feedbackTimer.Stop();foreach(var b in new[]{lang,create,apply,videoBtn,browse,reset,choose,close})b.Enabled=false;
+        busy=true;resizePanel.Enabled=false;feedbackTimer.Stop();foreach(var b in new[]{lang,create,apply,videoBtn,browse,reset,choose,close})b.Enabled=false;
         progress.Visible=true;drop.Enabled=false;SetStatus("Working...","جاري التنفيذ...");
         try{await action();}catch(Exception e){Error((arabic?"تعذر إكمال العملية. ":"Could not complete the operation. ")+e.Message);SetStatus("Not completed. Check the selected files and permissions.","العملية لم تكتمل. راجع الملفات والصلاحيات.");}
-        finally{busy=false;foreach(var b in new[]{lang,create,apply,videoBtn,browse,reset,choose,close})b.Enabled=true;drop.Enabled=true;progress.Visible=false;Localize();feedbackTimer.Start();}
+        finally{busy=false;resizePanel.Enabled=true;foreach(var b in new[]{lang,create,apply,videoBtn,browse,reset,choose,close})b.Enabled=true;drop.Enabled=true;progress.Visible=false;Localize();feedbackTimer.Start();}
     }
     void SetStatus(string en,string ar){statusEn=en;statusAr=ar;status.Text=arabic?ar:en;}
     void Error(string message)=>MessageBox.Show(this,message,"icon",MessageBoxButtons.OK,MessageBoxIcon.Warning);

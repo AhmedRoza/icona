@@ -17,6 +17,7 @@ internal static class SelfTests
             Check(assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyTitleAttribute),false).Cast<System.Reflection.AssemblyTitleAttribute>().Single().Title=="icon","Wrong file title");
             Check(assembly.GetName().Version==new Version(1,0,3,0),"Wrong version");
             using var form=new MainForm();
+            Check(((RadioButton)typeof(MainForm).GetField("fitStretch",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.GetValue(form)!).Checked,"Stretch not default");
             var flags=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
             foreach(bool ar in new[]{false,true})
             {
@@ -35,6 +36,27 @@ internal static class SelfTests
             byte[] ico=ImageConverter.ToIcon(Path.Combine(root,"fixtures","sample."+ext));ImageConverter.ValidateIco(ico);
             File.WriteAllBytes(Path.Combine(root,"converted-"+ext+".ico"),ico);baseIcon??=ico;
             if(ext!="ico")Check(BitConverter.ToUInt16(ico,4)==7,"Expected seven ICO sizes including 256px");
+        });
+        Test("non_square_center_crop_stretch_pixels",()=>
+        {
+            using var wide=new Bitmap(200,100);
+            using(var g=Graphics.FromImage(wide)){g.Clear(Color.Red);g.FillRectangle(Brushes.Blue,50,0,100,100);}
+            string path=Path.Combine(root,"wide.png");wide.Save(path,System.Drawing.Imaging.ImageFormat.Png);
+            foreach(var mode in Enum.GetValues<ImageFit>())
+            {
+                byte[] ico=ImageConverter.ToIcon(path,mode);ImageConverter.ValidateIco(ico);
+                int off=(int)BitConverter.ToUInt32(ico,6+6*16+12),len=(int)BitConverter.ToUInt32(ico,6+6*16+8);
+                using var stream=new MemoryStream(ico,off,len);using var frame=new Bitmap(stream);
+                frame.Save(Path.Combine(root,"fit-"+mode+".png"),System.Drawing.Imaging.ImageFormat.Png);
+                Check(frame.GetPixel(128,128).B>240,"Center pixel not blue");
+                if(mode==ImageFit.Center){Check(frame.GetPixel(128,0).A==0,"Center not padded");Check(frame.GetPixel(5,128).R>240,"Center lost side");}
+                if(mode==ImageFit.Crop){Check(frame.GetPixel(5,5).B>240&&frame.GetPixel(250,250).B>240,"Crop not centered square");}
+                if(mode==ImageFit.Stretch){Check(frame.GetPixel(5,5).R>240&&frame.GetPixel(128,5).B>240,"Stretch not full square");}
+            }
+            Check(ImageConverter.ToIcon(path).SequenceEqual(ImageConverter.ToIcon(path,ImageFit.Stretch)),"Default not Stretch");
+            using var tall=new Bitmap(100,200);using(var g=Graphics.FromImage(tall))g.Clear(Color.Green);
+            using var center=ImageConverter.RenderSquare(tall,256,ImageFit.Center);Check(center.GetPixel(0,128).A==0,"Portrait Center not padded");
+            foreach(var mode in new[]{ImageFit.Crop,ImageFit.Stretch}){using var sq=ImageConverter.RenderSquare(tall,256,mode);Check(sq.GetPixel(0,0).A==255&&sq.GetPixel(255,255).A==255,"Portrait mode not filled");}
         });
         Test("unicode_create_and_attributes",()=>
         {

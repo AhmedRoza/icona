@@ -25,6 +25,11 @@
     "error": ""
   },
   {
+    "name": "non_square_center_crop_stretch_pixels",
+    "passed": true,
+    "error": ""
+  },
+  {
     "name": "unicode_create_and_attributes",
     "passed": true,
     "error": ""

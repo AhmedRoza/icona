@@ -4,11 +4,13 @@ using System.Runtime.InteropServices;
 
 namespace FolderIcon;
 
+public enum ImageFit { Center, Crop, Stretch }
+
 public static class ImageConverter
 {
     public static readonly string[] Extensions = [".ico", ".png", ".jpg", ".jpeg", ".webp"];
     public static bool IsSupported(string path) => Extensions.Contains(Path.GetExtension(path).ToLowerInvariant());
-    public static byte[] ToIcon(string path)
+    public static byte[] ToIcon(string path, ImageFit fit=ImageFit.Stretch)
     {
         if (!IsSupported(path)) throw new InvalidDataException("Use ICO, PNG, JPG or WEBP.");
         if (new FileInfo(path).Length > 64L*1024*1024) throw new InvalidDataException("Image exceeds the 64 MB safety limit.");
@@ -24,16 +26,7 @@ public static class ImageConverter
         var frames = new List<byte[]>();
         foreach(int size in sizes)
         {
-            using var square = new Bitmap(size,size,PixelFormat.Format32bppArgb);
-            using(var g=Graphics.FromImage(square))
-            {
-                g.Clear(Color.Transparent); g.CompositingQuality=CompositingQuality.HighQuality;
-                g.InterpolationMode=InterpolationMode.HighQualityBicubic; g.PixelOffsetMode=PixelOffsetMode.HighQuality;
-                double scale=Math.Min((double)size/image.Width,(double)size/image.Height);
-                int w=Math.Max(1,(int)Math.Round(image.Width*scale)), h=Math.Max(1,(int)Math.Round(image.Height*scale));
-                using var attr=new ImageAttributes(); attr.SetWrapMode(WrapMode.TileFlipXY);
-                g.DrawImage(image,new Rectangle((size-w)/2,(size-h)/2,w,h),0,0,image.Width,image.Height,GraphicsUnit.Pixel,attr);
-            }
+            using var square = RenderSquare(image,size,fit);
             using var png=new MemoryStream(); square.Save(png,ImageFormat.Png); frames.Add(png.ToArray());
         }
         writer.Write((ushort)0); writer.Write((ushort)1); writer.Write((ushort)sizes.Length);
@@ -46,6 +39,28 @@ public static class ImageConverter
         }
         foreach(var frame in frames) writer.Write(frame);
         return output.ToArray();
+    }
+    public static Bitmap RenderSquare(Bitmap image,int size,ImageFit fit)
+    {
+        var square=new Bitmap(size,size,PixelFormat.Format32bppArgb);
+        using var g=Graphics.FromImage(square);
+        g.Clear(Color.Transparent);g.CompositingQuality=CompositingQuality.HighQuality;
+        g.InterpolationMode=InterpolationMode.HighQualityBicubic;g.PixelOffsetMode=PixelOffsetMode.HighQuality;
+        var dest=new Rectangle(0,0,size,size);var src=new RectangleF(0,0,image.Width,image.Height);
+        if(fit==ImageFit.Center)
+        {
+            double scale=Math.Min((double)size/image.Width,(double)size/image.Height);
+            int w=Math.Max(1,(int)Math.Round(image.Width*scale)),h=Math.Max(1,(int)Math.Round(image.Height*scale));
+            dest=new Rectangle((size-w)/2,(size-h)/2,w,h);
+        }
+        else if(fit==ImageFit.Crop)
+        {
+            int side=Math.Min(image.Width,image.Height);
+            src=new RectangleF((image.Width-side)/2f,(image.Height-side)/2f,side,side);
+        }
+        using var attr=new ImageAttributes();attr.SetWrapMode(WrapMode.TileFlipXY);
+        g.DrawImage(image,dest,src.X,src.Y,src.Width,src.Height,GraphicsUnit.Pixel,attr);
+        return square;
     }
     public static void ValidateIco(byte[] bytes)
     {
