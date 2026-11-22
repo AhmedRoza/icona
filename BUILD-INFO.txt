@@ -1,0 +1,10 @@
+ايقونة 1.0.1
+Target: Windows 10/11 x64
+C#: .NET 10, WinForms
+Build SDK: 10.0.404
+Bundled runtime: 10.0.15
+Native WEBP decoder: libwebp 1.6.0, x64 MinGW GCC 10-posix, static C runtime
+Tests: Wine 11.0, not native Windows. 13/13 automated checks passed.
+GUI checks: Arabic/English, file-picker batch, actual OLE batch drag/drop, existing folder, confirmed reset.
+Folder move into a new Arabic parent and parent rename verified at the filesystem level.
+Explorer visual cache refresh on real Windows remains unverified.

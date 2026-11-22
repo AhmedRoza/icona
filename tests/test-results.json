@@ -1,0 +1,67 @@
+[
+  {
+    "name": "convert_png",
+    "passed": true,
+    "error": ""
+  },
+  {
+    "name": "convert_jpg",
+    "passed": true,
+    "error": ""
+  },
+  {
+    "name": "convert_webp",
+    "passed": true,
+    "error": ""
+  },
+  {
+    "name": "convert_ico",
+    "passed": true,
+    "error": ""
+  },
+  {
+    "name": "unicode_create_and_attributes",
+    "passed": true,
+    "error": ""
+  },
+  {
+    "name": "duplicate_name_does_not_reuse",
+    "passed": true,
+    "error": ""
+  },
+  {
+    "name": "relative_icon_survives_move",
+    "passed": true,
+    "error": ""
+  },
+  {
+    "name": "move_into_different_parent_then_rename_parent",
+    "passed": true,
+    "error": ""
+  },
+  {
+    "name": "existing_folder_keeps_user_files_and_ini_settings",
+    "passed": true,
+    "error": ""
+  },
+  {
+    "name": "reset_generated_folder_is_clean",
+    "passed": true,
+    "error": ""
+  },
+  {
+    "name": "unrelated_folder_ico_not_deleted",
+    "passed": true,
+    "error": ""
+  },
+  {
+    "name": "invalid_ico_rejected",
+    "passed": true,
+    "error": ""
+  },
+  {
+    "name": "drive_root_rejected",
+    "passed": true,
+    "error": ""
+  }
+]
