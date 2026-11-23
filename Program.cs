@@ -14,7 +14,6 @@ internal static class Program
         ApplicationConfiguration.Initialize();
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
         Application.ThreadException += (_,e)=>MessageBox.Show(e.Exception.Message,"icon",MessageBoxButtons.OK,MessageBoxIcon.Error);
-        if(args.Length==2 && args[0]=="--self-test") { SelfTests.Run(args[1]); return; }
         string? startFolder=null;if(args.Length==2&&args[0]=="--folder"&&Directory.Exists(args[1]))startFolder=args[1];
         else if(args.Length==1&&Directory.Exists(args[0]))startFolder=args[0];
         Application.Run(new MainForm(startFolder));

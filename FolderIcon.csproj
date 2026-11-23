@@ -13,7 +13,6 @@
     <NuGetAudit>true</NuGetAudit>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Remove="tests/**/*.cs" />
     <EmbeddedResource Include="THIRD-PARTY-NOTICES.txt" />
     <EmbeddedResource Include="AppLogo.png" /><EmbeddedResource Include="AppIcon.ico" />
     <Content Include="vendor/foldericon-webp.dll" CopyToOutputDirectory="PreserveNewest" Link="foldericon-webp.dll" TargetPath="foldericon-webp.dll" />
