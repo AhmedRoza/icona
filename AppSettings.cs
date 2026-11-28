@@ -6,6 +6,7 @@ public static class AppSettings
 {
     public static string? Lang, Theme, Font;
     public static bool Invisible = true;
+    public static ImageFit Fit = ImageFit.Stretch;
     static string? path;
     static string LegacyDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FolderIcon");
 
@@ -35,7 +36,7 @@ public static class AppSettings
 
     public static void Load(string? file = null)
     {
-        Lang = null; Theme = null; Font = null; Invisible = true;
+        Lang = null; Theme = null; Font = null; Invisible = true; Fit = ImageFit.Stretch;
         file ??= FilePath();
         try
         {
@@ -48,6 +49,7 @@ public static class AppSettings
                     if (k == "lang" && v is "ar" or "en") Lang = v;
                     else if (k == "theme" && v is "light" or "dark") Theme = v;
                     else if (k == "invisible") Invisible = v != "0";
+                    else if (k == "fit" && Enum.TryParse<ImageFit>(v, true, out var fit) && Enum.IsDefined(fit)) Fit = fit;
                     else if (k == "font" && v.Length > 0) Font = v;
                 }
                 return;
@@ -64,7 +66,7 @@ public static class AppSettings
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-            File.WriteAllText(file, $"lang={Lang ?? ""}\r\ntheme={Theme ?? ""}\r\ninvisible={(Invisible ? 1 : 0)}\r\nfont={Font ?? ""}\r\n");
+            File.WriteAllText(file, $"lang={Lang ?? ""}\r\ntheme={Theme ?? ""}\r\ninvisible={(Invisible ? 1 : 0)}\r\nfont={Font ?? ""}\r\nfit={Fit}\r\n");
         }
         catch { }
     }

@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 
 namespace FolderIcon;
 
-public enum ImageFit { Center, Crop, Stretch, AsIs }
+public enum ImageFit { Center, Crop, Stretch, AsIs, Circle }
 
 public static class ImageConverter
 {
@@ -51,6 +51,19 @@ public static class ImageConverter
         foreach(var frame in frames) writer.Write(frame);
         return output.ToArray();
     }
+    // Small preview of how a fit mode renders this image (same code path as the real icon frames).
+    public static Bitmap Preview(Bitmap image,int size,ImageFit fit)
+    {
+        int max=Math.Max(image.Width,image.Height);
+        Bitmap work=image;Bitmap? tmp=null;
+        if(max>256){double s=256.0/max;tmp=new Bitmap(Math.Max(1,(int)(image.Width*s)),Math.Max(1,(int)(image.Height*s)),PixelFormat.Format32bppArgb);using(var g=Graphics.FromImage(tmp)){g.InterpolationMode=InterpolationMode.HighQualityBicubic;g.DrawImage(image,0,0,tmp.Width,tmp.Height);}work=tmp;}
+        try
+        {
+            if(fit==ImageFit.AsIs){using var pad=SquarePad(work,Math.Max(work.Width,work.Height));return RenderSquare(pad,size,ImageFit.Stretch);}
+            return RenderSquare(work,size,fit);
+        }
+        finally{tmp?.Dispose();}
+    }
     public static int[] AsIsSizes(int side)
     {
         var list = new List<int>();
@@ -68,6 +81,17 @@ public static class ImageConverter
     }
     public static Bitmap RenderSquare(Bitmap image,int size,ImageFit fit)
     {
+        if(fit==ImageFit.Circle)
+        {
+            // Centre square crop, then an anti-aliased round mask; the corners stay transparent.
+            using var sq=RenderSquare(image,size,ImageFit.Crop);
+            var round=new Bitmap(size,size,PixelFormat.Format32bppArgb);
+            using var gr=Graphics.FromImage(round);
+            gr.Clear(Color.Transparent);gr.SmoothingMode=SmoothingMode.AntiAlias;gr.PixelOffsetMode=PixelOffsetMode.HighQuality;
+            using var tex=new TextureBrush(sq);
+            gr.FillEllipse(tex,0.5f,0.5f,size-1f,size-1f);
+            return round;
+        }
         var square=new Bitmap(size,size,PixelFormat.Format32bppArgb);
         using var g=Graphics.FromImage(square);
         g.Clear(Color.Transparent);g.CompositingQuality=CompositingQuality.HighQuality;

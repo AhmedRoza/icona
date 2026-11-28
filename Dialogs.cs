@@ -59,6 +59,10 @@ public static class Fonts
 public sealed class Ui
 {
     public static Font F(float size, FontStyle style = FontStyle.Regular) => Fonts.Make(size, style);
+    public static bool Animate = true;
+    public static bool ForceAnim;
+    public static bool Anim => Animate && (ForceAnim || SystemInformation.IsMenuAnimationEnabled);
+    public static Color Blend(Color a, Color b, double p) => Color.FromArgb((int)(a.R + (b.R - a.R) * p), (int)(a.G + (b.G - a.G) * p), (int)(a.B + (b.B - a.B) * p));
     public bool Light, Arabic;
     public Color Bg => Light ? Color.White : Color.Black;
     public Color Card => Light ? Color.FromArgb(243, 244, 247) : Color.FromArgb(18, 20, 25);
@@ -139,7 +143,7 @@ public sealed record ConfirmResult(string? Location, bool Invisible, string? Nam
 public sealed class ConfirmDialog : Popup
 {
     readonly string[] files; readonly TextBox loc = new(), name = new(); readonly CheckBox invis = new();
-    readonly RadioButton[] fits = { new(), new(), new(), new() };
+    readonly RadioButton[] fits = { new(), new(), new(), new(), new() }; public readonly FitThumb[] thumbs = { new(), new(), new(), new(), new() };
     readonly Label summary = new(); readonly string? singleDir;
     public ConfirmResult? Result;
     public static string? CommonDir(IEnumerable<string> files)
@@ -148,7 +152,7 @@ public sealed class ConfirmDialog : Popup
         return dirs.Count == 1 ? dirs[0] : null;
     }
     public ConfirmDialog(Ui ui, string[] files, string? overrideLocation, bool invisible, ImageFit fit)
-        : base(ui, ui.T("Confirm", "تأكيد"), 440, 560)
+        : base(ui, ui.T("Confirm", "تأكيد"), 440, 600)
     {
         this.files = files; singleDir = CommonDir(files);
         Lbl(ui.T($"{files.Length} icon(s) ready. Check the details, change anything you want, then confirm.", $"{files.Length} أيقونة جاهزة. راجع التفاصيل وعدّل اللي تحبه وبعدين أكّد."), 20, 52, 400, 40, ui.Muted);
@@ -172,27 +176,36 @@ public sealed class ConfirmDialog : Popup
         invis.CheckedChanged += (_, _) => { name.Enabled = !invis.Checked && files.Length == 1; Refresh2(); };
         name.Enabled = !invisible && files.Length == 1; name.TextChanged += (_, _) => Refresh2();
         Lbl(ui.T("If the image is not square", "لو الصورة مش مربعة"), 20, 252, 400, 20, ui.Muted);
-        string[] fe = { "Center", "Crop", "Stretch", "As is" }, fa = { "توسيط", "قص", "تمديد", "زي ما هي" };
-        for (int i = 0; i < 4; i++)
+        string[] fe = { "Center", "Crop", "Stretch", "As is", "Circle" }, fa = { "توسيط", "قص", "تمديد", "زي ما هي", "دائرة" };
+        for (int i = 0; i < 5; i++)
         {
             fits[i].Text = ui.T(fe[i], fa[i]); fits[i].ForeColor = ui.Ink; fits[i].Cursor = Cursors.Hand; fits[i].AutoSize = false;
-            fits[i].Checked = (int)fit == i; Place(fits[i], 20 + i * 100, 274, 100, 26);
+            fits[i].Checked = (int)fit == i; Place(fits[i], 20 + i * 80, 274, 80, 26);
             fits[i].CheckedChanged += (_, _) => Refresh2();
+            int k = i; thumbs[i].Light = ui.Light; thumbs[i].Accent = ui.Gold; thumbs[i].BackColor = ui.Bg; Place(thumbs[i], 20 + i * 80 + 8, 304, 64, 64);
+            thumbs[i].Click += (_, _) => fits[k].Checked = true;
         }
-        Divider(314);
+        try
+        {
+            using var src = ImageConverter.LoadForCover(files[0]);
+            for (int i = 0; i < 5; i++) thumbs[i].Img = ImageConverter.Preview(src, 64, (ImageFit)i);
+        }
+        catch { foreach (var th in thumbs) th.Visible = false; }
+        Divider(378);
         summary.ForeColor = ui.Ink; summary.TextAlign = ContentAlignment.TopLeft; summary.BackColor = ui.Card; summary.Padding = new Padding(10, 8, 10, 8);
-        Place(summary, 20, 328, 400, 140);
-        var ok = Btn(ui.T("Confirm", "تأكيد"), 20, 490, 190, 40, ui.Gold, ui.Light ? Color.White : Color.Black);
-        var cancel = Btn(ui.T("Cancel", "إلغاء"), 230, 490, 190, 40, ui.Card, ui.Ink);
+        Place(summary, 20, 392, 400, 132);
+        var ok = Btn(ui.T("Confirm", "تأكيد"), 20, 542, 190, 40, ui.Gold, ui.Light ? Color.White : Color.Black);
+        var cancel = Btn(ui.T("Cancel", "إلغاء"), 230, 542, 190, 40, ui.Card, ui.Ink);
         ok.Click += (_, _) => Accept(); cancel.Click += (_, _) => { DialogResult = DialogResult.Cancel; Close(); };
         AcceptButton = ok; Refresh2();
         if (ui.Arabic) foreach (var c in new Control[] { summary }) c.RightToLeft = RightToLeft.Yes;
     }
-    ImageFit CurrentFit() { for (int i = 0; i < 4; i++) if (fits[i].Checked) return (ImageFit)i; return ImageFit.Stretch; }
+    ImageFit CurrentFit() { for (int i = 0; i < 5; i++) if (fits[i].Checked) return (ImageFit)i; return ImageFit.Stretch; }
     string FitName(ImageFit f) => f switch
     {
         ImageFit.Center => ui.T("centered, nothing cut", "متوسطة من غير قص"),
         ImageFit.Crop => ui.T("cropped to a square", "مقصوصة لمربع"),
+        ImageFit.Circle => ui.T("cropped to a circle, corners transparent", "مقصوصة على شكل دائرة والأركان شفافة"),
         ImageFit.AsIs => ui.T("as is: no stretch, no crop, no enlarging", "زي ما هي: من غير تمديد ولا قص ولا تكبير"),
         _ => ui.T("stretched to fill the square", "ممدودة تملا المربع")
     };
@@ -292,6 +305,7 @@ public sealed class ExplainDialog : Popup
         (ui.T("Font", "الخط"), ui.T("Pick your own font file (.ttf or .otf) for the whole app, Arabic included. The file is only read, never copied or installed. If the font is missing or broken, icona quietly goes back to the normal font. \"Default\" removes your choice.", "اختار ملف خط بتاعك (.ttf أو .otf) يتطبق على البرنامج كله بالعربي كمان. الملف بيتقرأ بس ومش بيتنسخ ولا بيتثبت. لو الخط ناقص أو بايظ البرنامج بيرجع للخط العادي لوحده. زر \"الافتراضي\" بيشيل اختيارك.")),
         (ui.T("Right-click menu", "قائمة الكليك يمين"), ui.T("Adds \"Change folder icon with icona\" when you right-click a folder in Explorer. It is for your Windows user only and needs no admin. Untick it to remove it.", "بيضيف \"تغيير أيقونة المجلد بـ icona\" لما تضغط كليك يمين على أي فولدر. لمستخدم ويندوز بتاعك بس ومش محتاج أدمن. شيل العلامة وهتتشال.")),
         (ui.T("Invisible name", "الاسم غير المرئي"), ui.T("New folders are created with no visible name. Windows cannot use a truly empty name, so it uses blank spaces. Each new folder gets a different number of blank spaces, so 10 or more never clash. In the confirmation window you can turn it off for one batch and type a name.", "الفولدرات الجديدة بتتعمل من غير اسم ظاهر. ويندوز مش بيقبل اسم فاضي فعلاً فبنستخدم مسافات فاضية. كل فولدر بياخد عدد مسافات مختلف فمهما كان عددهم مفيش تعارض. وفي نافذة التأكيد تقدر توقفه لدفعة واحدة وتكتب اسم.")),
+        (ui.T("Fit and Circle", "التوسيط والدائرة"), ui.T("Decides what happens to an image that is not square. Center keeps all of it, Crop cuts the edges, Stretch fills the square, As is never enlarges, and Circle crops to a round icon with transparent corners. The confirm window shows each result before you accept.", "بيحدد إيه اللي يحصل لو الصورة مش مربعة. التوسيط بيحافظ على الصورة كلها، القص بيقص الأطراف، التمديد بيملا المربع، زي ما هي من غير تكبير، والدائرة بتقص الصورة دايرة والأركان شفافة. نافذة التأكيد بتعرض كل نتيجة قبل ما تأكد.")),
         (ui.T("Check for updates", "التحقق من التحديثات"), ui.T("Looks on GitHub for a newer version. It only checks. A new file is downloaded only if you press Update, and it is verified before it replaces the app.", "بيشوف على GitHub لو فيه نسخة أحدث. هو بيتحقق بس. الملف الجديد مش بيتحمل إلا لما تضغط تحديث، وبيتأكد منه قبل ما يستبدل البرنامج.")),
         (ui.T("Contact (♘ button)", "التواصل (زر ♘)"), ui.T("Opens Ahmed Roza's WhatsApp and Instagram.", "بيفتح واتساب وإنستجرام أحمد روزا.")),
     };
@@ -344,10 +358,11 @@ public sealed class AudioDialog : Popup
 {
     readonly string path; readonly AudioInfo info; bool removeCover;
     readonly TextBox title = new(), artist = new(), album = new(), year = new(), lyrics = new();
-    readonly PictureBox pic = new(); readonly Label coverNote = new(); readonly CheckBox backup = new();
+    readonly DropTile coverTile = new(), lyricsTile = new(); readonly Label lyricsNote = new();
     readonly Button save, cancel;
     public bool Saved;
-    public AudioDialog(Ui ui, string path, AudioInfo info) : base(ui, ui.T("Song details", "بيانات الأغنية"), 440, 650)
+    public string LyricsText => lyrics.Text;
+    public AudioDialog(Ui ui, string path, AudioInfo info) : base(ui, ui.T("Song details", "بيانات الأغنية"), 440, 620)
     {
         this.path = path; this.info = info;
         var fl = Lbl(Path.GetFileName(path), 20, 50, 400, 22, ui.Muted); fl.AutoEllipsis = true; fl.RightToLeft = RightToLeft.No;
@@ -362,50 +377,88 @@ public sealed class AudioDialog : Popup
         Field(album, ui.T("Album", "الألبوم"), 20, 190, 290, info.Album);
         Field(year, ui.T("Year", "السنة"), 320, 190, 100, info.Year > 0 ? info.Year.ToString() : "");
         year.MaxLength = 4;
-        Lbl(ui.T("Cover picture", "صورة الغلاف"), 20, 246, 400, 20, ui.Muted);
-        pic.SizeMode = PictureBoxSizeMode.Zoom; pic.BackColor = ui.Card; pic.BorderStyle = BorderStyle.FixedSingle; Place(pic, 20, 270, 100, 100);
-        var chooseCover = Btn(ui.T("Choose cover", "اختيار غلاف"), 134, 270, 190, 32, ui.Card, ui.Ink);
-        var removeBtn = Btn(ui.T("Remove cover", "حذف الغلاف"), 134, 310, 190, 32, ui.Card, ui.Ink);
-        coverNote.ForeColor = ui.Muted; coverNote.TextAlign = ContentAlignment.TopLeft; Place(coverNote, 134, 346, 286, 28);
-        chooseCover.Click += (_, _) =>
+        Lbl(ui.T("Cover picture", "صورة الغلاف"), 20, 246, 120, 20, ui.Muted);
+        Lbl(ui.T("Lyrics file", "ملف الكلمات"), 150, 246, 120, 20, ui.Muted);
+        foreach (var tile in new[] { coverTile, lyricsTile }) { tile.Light = ui.Light; tile.Arabic = ui.Arabic; tile.Accent = ui.Gold; tile.BackColor = ui.Card; tile.AllowDrop = true; Place(tile, tile == coverTile ? 20 : 150, 270, 120, 120); Wire(tile); }
+        coverTile.Glyph = DropTile.GlyphImage; coverTile.Headline = ui.T("Drop a cover image", "اسحب صورة الغلاف");
+        lyricsTile.Glyph = DropTile.GlyphLyrics;
+        coverTile.Click += (_, _) =>
         {
             using var dlg = new OpenFileDialog { Filter = "Images|*.jpg;*.jpeg;*.png;*.webp", Title = ui.T("Choose cover image", "اختار صورة الغلاف") };
-            if (dlg.ShowDialog(this) != DialogResult.OK) return;
-            try { var (data, mime) = AudioTags.PrepareCover(dlg.FileName); this.info.Cover = data; this.info.CoverMime = mime; removeCover = false; ShowCover(); }
-            catch (Exception e) { MessageBox.Show(this, e.Message, "icona", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+            if (dlg.ShowDialog(this) == DialogResult.OK) SetCover(dlg.FileName);
         };
-        removeBtn.Click += (_, _) => { this.info.Cover = null; removeCover = true; ShowCover(); };
-        ShowCover();
-        Lbl(ui.T("Lyrics", "الكلمات"), 20, 384, 300, 20, ui.Muted);
-        lyrics.Multiline = true; lyrics.ScrollBars = ScrollBars.Vertical; lyrics.AcceptsReturn = true; lyrics.BorderStyle = BorderStyle.FixedSingle;
-        lyrics.BackColor = ui.Card; lyrics.ForeColor = ui.Ink; lyrics.Text = (info.Lyrics ?? "").Replace("\r\n", "\n").Replace("\n", "\r\n"); lyrics.RightToLeft = ui.Rtl;
-        Place(lyrics, 20, 406, 400, 110);
-        var load = Btn(ui.T("Load lyrics file", "تحميل ملف الكلمات"), 20, 524, 220, 30, ui.Card, ui.Ink);
-        var clear = Btn(ui.T("Clear", "مسح"), 250, 524, 90, 30, ui.Card, ui.Ink);
-        load.Click += (_, _) =>
+        lyricsTile.Click += (_, _) =>
         {
-            using var dlg = new OpenFileDialog { Filter = "Lyrics|*.lrc;*.txt|All files|*.*", Title = ui.T("Choose lyrics file", "اختار ملف الكلمات") };
-            if (dlg.ShowDialog(this) != DialogResult.OK) return;
-            try { lyrics.Text = AudioTags.ReadTextFile(dlg.FileName).Replace("\r\n", "\n").Replace("\n", "\r\n"); }
-            catch (Exception e) { MessageBox.Show(this, e.Message, "icona", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+            using var dlg = new OpenFileDialog { Filter = "Lyrics|*.srt;*.lrc;*.vtt;*.txt|All files|*.*", Title = ui.T("Choose lyrics file", "اختار ملف الكلمات") };
+            if (dlg.ShowDialog(this) == DialogResult.OK) SetLyricsFile(dlg.FileName);
         };
-        clear.Click += (_, _) => lyrics.Text = "";
-        backup.Text = ui.T("Keep a backup copy of the original song (.bak)", "احتفظ بنسخة احتياطية من الأغنية الأصلية (.bak)"); backup.ForeColor = ui.Ink; backup.AutoSize = false; backup.Cursor = Cursors.Hand;
-        Place(backup, 20, 562, 400, 26);
-        save = Btn(ui.T("Save into the song", "حفظ داخل الأغنية"), 20, 598, 200, 40, ui.Gold, ui.Light ? Color.White : Color.Black);
-        cancel = Btn(ui.T("Cancel", "إلغاء"), 230, 598, 190, 40, ui.Card, ui.Ink);
+        var removeBtn = Btn(ui.T("Remove cover", "حذف الغلاف"), 280, 270, 140, 34, ui.Card, ui.Ink);
+        var clear = Btn(ui.T("Clear lyrics", "مسح الكلمات"), 280, 312, 140, 34, ui.Card, ui.Ink);
+        lyricsNote.ForeColor = ui.Muted; lyricsNote.TextAlign = ContentAlignment.TopLeft; Place(lyricsNote, 280, 352, 140, 40);
+        removeBtn.Click += (_, _) => { this.info.Cover = null; removeCover = true; ShowCover(); };
+        clear.Click += (_, _) => { lyrics.Text = ""; };
+        AllowDrop = true; Wire(this);
+        Lbl(ui.T("Lyrics text (editable)", "نص الكلمات (تقدر تعدّله)"), 20, 398, 300, 20, ui.Muted);
+        lyrics.Multiline = true; lyrics.ScrollBars = ScrollBars.Vertical; lyrics.AcceptsReturn = true; lyrics.BorderStyle = BorderStyle.FixedSingle; lyrics.WordWrap = true;
+        lyrics.BackColor = ui.Card; lyrics.ForeColor = ui.Ink; lyrics.Text = (info.Lyrics ?? "").Replace("\r\n", "\n").Replace("\n", "\r\n"); lyrics.RightToLeft = ui.Rtl;
+        lyrics.AllowDrop = true; Wire(lyrics);
+        lyrics.TextChanged += (_, _) => ShowLyrics();
+        Place(lyrics, 20, 420, 400, 130);
+        ShowCover(); ShowLyrics(null);
+        save = Btn(ui.T("Save into the song", "حفظ داخل الأغنية"), 20, 566, 200, 40, ui.Gold, ui.Light ? Color.White : Color.Black);
+        cancel = Btn(ui.T("Cancel", "إلغاء"), 230, 566, 190, 40, ui.Card, ui.Ink);
         cancel.Click += (_, _) => { DialogResult = DialogResult.Cancel; Close(); };
         save.Click += (_, _) => DoSave();
     }
+    static string[] Paths(DragEventArgs e) => e.Data?.GetData(DataFormats.FileDrop) as string[] ?? [];
+    static bool IsImage(string f) => new[] { ".jpg", ".jpeg", ".png", ".webp" }.Contains(Path.GetExtension(f).ToLowerInvariant());
+    static bool IsLyrics(string f) => AudioTags.LyricsExtensions.Contains(Path.GetExtension(f).ToLowerInvariant());
+    // Every drop area (and the window itself) takes an image or a lyrics file and sends it to the right place.
+    void Wire(Control c)
+    {
+        c.DragEnter += (_, e) => { var p = Paths(e); bool ok = p.Length == 1 && File.Exists(p[0]) && (IsImage(p[0]) || IsLyrics(p[0])); e.Effect = ok ? DragDropEffects.Copy : DragDropEffects.None; if (c is DropTile t) t.DragHot = ok; };
+        c.DragLeave += (_, _) => { if (c is DropTile t) t.DragHot = false; };
+        c.DragDrop += (_, e) =>
+        {
+            if (c is DropTile t) t.DragHot = false;
+            var p = Paths(e); if (p.Length != 1) return; string f = p[0];
+            // Handled after the drop has finished, so Explorer is released at once and no drag state is left behind.
+            BeginInvoke(() => Accept(f));
+        };
+    }
+    public void Accept(string f)
+    {
+        if (IsImage(f)) SetCover(f); else if (IsLyrics(f)) SetLyricsFile(f);
+    }
+    void SetCover(string file)
+    {
+        try { var (data, mime) = AudioTags.PrepareCover(file); info.Cover = data; info.CoverMime = mime; removeCover = false; ShowCover(); }
+        catch (Exception e) { MessageBox.Show(this, e.Message, "icona", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+    }
+    void SetLyricsFile(string file)
+    {
+        try { var text = AudioTags.LyricsFromFile(file); lyrics.Text = text.Replace("\r\n", "\n").Replace("\n", "\r\n"); ShowLyrics(Path.GetFileName(file)); }
+        catch (Exception e) { MessageBox.Show(this, e.Message, "icona", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+    }
     void ShowCover()
     {
-        pic.Image?.Dispose(); pic.Image = null;
+        coverTile.Picture?.Dispose(); coverTile.Picture = null;
         if (info.Cover != null)
         {
-            try { using var ms = new MemoryStream(info.Cover); using var b = new Bitmap(ms); pic.Image = new Bitmap(b); coverNote.Text = ui.T("This picture will be saved inside the song.", "الصورة دي هتتحفظ جوه الأغنية."); }
-            catch { coverNote.Text = ui.T("The existing cover cannot be previewed; it is kept.", "الغلاف الموجود مش بيتعرض، بس هيفضل."); }
+            try { using var ms = new MemoryStream(info.Cover); using var b = new Bitmap(ms); coverTile.Picture = new Bitmap(b); }
+            catch { coverTile.Headline = ui.T("Cover kept (no preview)", "الغلاف موجود (بدون معاينة)"); }
         }
-        else coverNote.Text = removeCover ? ui.T("The cover will be removed.", "الغلاف هيتحذف.") : ui.T("No cover in this song.", "مفيش غلاف في الأغنية دي.");
+        else coverTile.Headline = removeCover ? ui.T("Cover will be removed", "الغلاف هيتحذف") : ui.T("Drop a cover image", "اسحب صورة الغلاف");
+        coverTile.Invalidate();
+    }
+    void ShowLyrics(string? from = null)
+    {
+        string t = lyrics.Text.Trim(); int lines = t.Length == 0 ? 0 : t.Replace("\r\n", "\n").Split('\n').Count(l => l.Trim().Length > 0);
+        bool synced = t.Length > 0 && AudioTags.IsSynced(t);
+        lyricsTile.Headline = from ?? (t.Length == 0 ? ui.T("Drop a lyrics file (SRT, LRC, TXT)", "اسحب ملف الكلمات (SRT, LRC, TXT)") : synced ? ui.T("Synced lyrics", "كلمات متزامنة") : ui.T("Lyrics", "الكلمات"));
+        lyricsTile.Hint = t.Length == 0 ? "" : synced ? ui.T($"with timings, {lines} lines", $"بالأوقات، {lines} سطر") : ui.T($"plain text, {lines} lines", $"نص عادي، {lines} سطر");
+        lyricsNote.Text = t.Length == 0 ? ui.T("No lyrics.", "مفيش كلمات.") : synced ? ui.T("Saved with every timing.", "هتتحفظ بكل الأوقات.") : ui.T("Saved as plain text.", "هتتحفظ كنص عادي.");
+        lyricsTile.Invalidate();
     }
     void DoSave()
     {
@@ -414,7 +467,7 @@ public sealed class AudioDialog : Popup
         if (ys.Length > 0 && (!uint.TryParse(ys, out y) || y > 9999)) { MessageBox.Show(this, ui.T("Year must be a number like 2024.", "السنة لازم تكون رقم زي 2024."), "icona", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
         info.Title = title.Text; info.Artist = artist.Text; info.Album = album.Text; info.Year = y; info.Lyrics = lyrics.Text.Replace("\r\n", "\n");
         save.Enabled = false; cancel.Enabled = false; Cursor = Cursors.WaitCursor;
-        try { AudioTags.Write(path, info, removeCover, backup.Checked); Saved = true; DialogResult = DialogResult.OK; Close(); }
+        try { AudioTags.Write(path, info, removeCover); Saved = true; DialogResult = DialogResult.OK; Close(); }
         catch (Exception e) { Cursor = Cursors.Default; save.Enabled = true; cancel.Enabled = true; MessageBox.Show(this, ui.T("Not saved. The original song was not changed.\r\n", "ما اتحفظش. الأغنية الأصلية ما اتغيرتش.\r\n") + e.Message, "icona", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
     }
 }

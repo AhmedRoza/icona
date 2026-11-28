@@ -12,20 +12,23 @@ icona is a portable Windows app that puts your own icons on folders, turns image
 
 **Folder icons**
 - Drop one or many images (ICO, PNG, JPG, WEBP) or an EXE/DLL. icona makes one new folder per icon, next to the image by default.
-- Four fit modes for non-square images: Center, Crop, Stretch and As is (keeps the pixels, adds transparent padding, never enlarges).
+- Five fit modes for non-square images: Center, Crop, Stretch, As is (keeps the pixels, adds transparent padding, never enlarges) and Circle (round icon, transparent corners). The confirm window previews each mode on your image, and the last choice is remembered.
 - New folders can have an invisible name. Many invisible folders in the same place never clash.
 - A confirm window shows the location, folder name and fit before anything is created. You can change them there.
-- Existing folder: apply an icon or reset it. Your files are never moved.
+- Existing folder: drop a folder and a window asks for the icon image. Drop an image on the square, or choose "From inside the folder" (you pick when it holds several images). Your files are never moved.
+- Reset: drop one or many folders on the square to remove their icon.
 - The icon is stored inside the folder (`folder.ico` plus `desktop.ini` with a relative path), so it stays when the folder is moved, renamed or copied together with its hidden files.
-- Folder to ICO converts the images of a folder into `.ico` files. Refresh icons asks Windows to redraw them.
+- Folder to ICO converts the images of a folder into `.ico` files, saved next to that folder. Refresh icons asks Windows to redraw them. Restart Windows Explorer closes and reopens Explorer after a confirmation.
 - Optional "Change icon" entry in the right-click menu.
-- Video folder: put a video inside an icon folder without copying it.
+- Video folder: drop a video, then drop an image or take one from the video's folder. The video moves into a new folder beside it, without copying.
+- Every result is saved next to the original by default.
 
-**Audio** (new in 1.1.1)
+**Audio**
 - Drop a song (MP3, M4A, FLAC, OGG, OPUS, WMA) and edit title, artist, album and year.
-- Embed a cover picture (JPG and PNG are stored byte for byte, other formats become JPEG).
-- Add lyrics by typing or loading a `.txt` or `.lrc` file. Lyrics are stored as plain text.
-- The song is written to a temporary copy, checked, then replaces the original. If anything fails the original stays untouched. An optional `.bak` backup is available.
+- Existing tags fill in by themselves; missing ones stay empty.
+- Drag a cover image onto the cover square (JPG and PNG are stored byte for byte, other formats become JPEG).
+- Drop a lyrics file (`.srt`, `.lrc`, `.vtt` or `.txt`) on the lyrics square. SRT and VTT keep every timing: they are stored as LRC lines, and MP3 files also get a synchronised-lyrics frame (SYLT).
+- The song is written to a temporary copy, checked, then replaces the original. If anything fails the original stays untouched.
 
 **Settings** (gear button)
 - Theme: AMOLED black or white. Language: English or Arabic.
@@ -34,6 +37,10 @@ icona is a portable Windows app that puts your own icons on folders, turns image
 - Settings are saved in `icona.ini` next to the exe (or in `%LOCALAPPDATA%\icona` if that folder is read-only).
 
 ## Screenshots
+
+| Existing folder | Fit preview |
+|---|---|
+| ![Existing folder](docs/screenshots/existing-folder.jpg) | ![Fit preview](docs/screenshots/confirm-fit.jpg) |
 
 | Audio tab | Song details |
 |---|---|
