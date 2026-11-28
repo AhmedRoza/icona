@@ -1,0 +1,8 @@
+icona 1.1.1
+Target: Windows 10/11 x64
+C#: .NET 10, WinForms
+Build SDK: 10.0.404
+Packages: TagLibSharp 2.3.0
+Native WEBP decoder: libwebp 1.6.0 (vendor/)
+New in 1.1.0/1.1.1: Audio section (cover, details, lyrics), custom UI font, settings window with explanations, confirm window, As is fit mode, invisible names by default, output next to the source.
+Self-update downloads icona.exe from the latest GitHub release and checks size and SHA-256 before replacing.
