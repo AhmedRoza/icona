@@ -34,8 +34,8 @@ public sealed record UpdateInfo(Version version, string url, string? assetUrl, s
 
 public static class UpdateCheck
 {
-    public const string Api = "https://api.github.com/repos/AhmedRoza/Eqona/releases/latest";
-    const string Prefix = "https://github.com/AhmedRoza/Eqona/";
+    public const string Api = "https://api.github.com/repos/AhmedRoza/icona/releases/latest";
+    const string Prefix = "https://github.com/AhmedRoza/icona/";
     public static UpdateInfo? ParseNewer(string json, Version current)
     {
         using var doc = JsonDocument.Parse(json);
@@ -60,7 +60,7 @@ public static class UpdateCheck
     public static async Task<UpdateInfo?> QueryAsync(Version current)
     {
         using var http=new HttpClient{Timeout=TimeSpan.FromSeconds(8)};
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("icon-UpdateCheck");
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("icona-UpdateCheck");
         return ParseNewer(await http.GetStringAsync(Api),current);
     }
     public static async Task<UpdateInfo?> CheckAsync(Version current)
@@ -77,7 +77,7 @@ public static class UpdateCheck
         try
         {
             using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
-            http.DefaultRequestHeaders.UserAgent.ParseAdd("FolderIcon-UpdateCheck");
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("icona-UpdateCheck");
             using var resp = await http.GetAsync(info.assetUrl, HttpCompletionOption.ResponseHeadersRead);
             resp.EnsureSuccessStatusCode();
             await using (var src = await resp.Content.ReadAsStreamAsync())

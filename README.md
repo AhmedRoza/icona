@@ -1,95 +1,75 @@
-# ايقونة | v1.0.1
+<p align="center"><img src="docs/banner.gif" alt="icona" width="100%"></p>
 
-برنامج ويندوز محمول لتغيير أيقونات المجلدات. اسم البرنامج: **ايقونة**. خانة التواصل داخل الواجهة باسم **Ahmed Roza**.
+# icona
 
-![واجهة البرنامج](docs/screenshots/app-preview.jpg)
+Small icons. A tidier space.
 
-## محتويات المشروع
-- `Program.cs`: الواجهة، السحب والإفلات، اختيار اللغة، اختيار الملفات والمجلدات والتواصل.
-- `FolderEngine.cs`: إنشاء المجلد، كتابة إعدادات الأيقونة النسبية، السمات، التحديث وإزالة الأيقونة.
-- `ImageConverter.cs`: تحويل الصور وإنشاء ICO متعدد الأحجام وفحص ICO الأصلي.
-- `FolderIcon.csproj` و`app.manifest`: إعدادات النشر وUnicode وDPI وتشغيل بدون طلب مسؤول.
-- `vendor`: مكتبة WEBP المضمنة، مصدرها، غلافها وتراخيص المكونات.
-- `build.cmd`: أمر بناء النسخة المحمولة بملف واحد.
+icona is a portable Windows app that puts your own icons on folders, turns images into `.ico` files, and edits the cover, details and lyrics inside song files. One `.exe`, no installer, no admin rights, nothing written to the registry.
 
+![icona](docs/screenshots/main-dark.jpg)
 
-## التشغيل
-- الملف المطلوب للتشغيل هو `ايقونة.exe` فقط. اضغط عليه مرتين. لا يوجد تثبيت ولا تحتاج تثبيت .NET أو Python.
-- النسخة الحالية مخصصة لـ Windows 10/11، معالج x64. ليست نسخة ARM64 أو Windows 7/8.
-- حجم الملف يقارب 50.4 MiB لأن بيئة التشغيل ومكتبة WEBP مضمنة. لا توجد ادعاءات بقياسات سرعة أو ذاكرة.
-- البرنامج غير موقع بشهادة رقمية. قد يظهر تنبيه SmartScreen عن تطبيق غير معروف. تحقق من مصدر الملف وبصمة SHA-256. لا توقف برنامج الحماية ولا تتجاوز تحذيرا يقول إن الملف ضار.
+## Features
 
-## الاستخدام
-1. **إنشاء مجلد جديد:** اسحب ملف ICO أو PNG أو JPG أو JPEG أو WEBP إلى المنطقة الوسطى، أو اضغط عليها أو على زر اختيار الأيقونات. يمكن اختيار أو سحب عدة صور دفعة واحدة. ينشأ مجلد لكل صورة باسمها، بجوار EXE افتراضيا. زر تغيير المسار يحدد مكانا آخر للجلسة الحالية.
-2. **مجلد موجود:** اختار الوضع، اسحب أيقونة واحدة، ثم اسحب المجلد المطلوب. يمكن أيضا اختيار الأيقونة والمجلد من الأزرار. ملفات المجلد لا تتحرك. وجود ملف `folder.ico` مسبقا يستدعي تأكيد الاستبدال.
-3. **إزالة الأيقونة:** اسحب المجلد إلى زر إزالة الأيقونة، أو اضغط الزر واختر المجلد. يظهر تأكيد قبل التنفيذ. إزالة التخصيص لا تحذف محتويات المجلد. ملفات `desktop.ini` التي تحتوي إعدادات أخرى تبقى، مع حذف مفاتيح الأيقونة فقط. ملف `folder.ico` يحذف فقط إن كان ملف إعدادات المجلد يشير إليه.
-4. زر AR / EN يبدل اللغة فورا ويعكس ترتيب العناصر. اختيار اللغة يحفظ في `%LOCALAPPDATA%\FolderIcon\language.txt`. في أول تشغيل تستخدم لغة النظام إن كانت عربية، وإلا الإنجليزية. مسار الإخراج لا يحفظ.
-5. لإلغاء أيقونة معلقة في وضع المجلد الموجود، بدّل للوضع الآخر ثم ارجع.
+**Folder icons**
+- Drop one or many images (ICO, PNG, JPG, WEBP) or an EXE/DLL. icona makes one new folder per icon, next to the image by default.
+- Four fit modes for non-square images: Center, Crop, Stretch and As is (keeps the pixels, adds transparent padding, never enlarges).
+- New folders can have an invisible name. Many invisible folders in the same place never clash.
+- A confirm window shows the location, folder name and fit before anything is created. You can change them there.
+- Existing folder: apply an icon or reset it. Your files are never moved.
+- The icon is stored inside the folder (`folder.ico` plus `desktop.ini` with a relative path), so it stays when the folder is moved, renamed or copied together with its hidden files.
+- Folder to ICO converts the images of a folder into `.ico` files. Refresh icons asks Windows to redraw them.
+- Optional "Change icon" entry in the right-click menu.
+- Video folder: put a video inside an icon folder without copying it.
 
-## ما يكتب داخل المجلد
-ملف `folder.ico` وملف `desktop.ini`، كلاهما Hidden + System. المجلد يأخذ سمة System لتفعيل التخصيص. الملفات الجديدة تكتب UTF-16 LE مع BOM، كما يتوقع Windows Shell للمعلومات المحلية. الأسماء العربية تستخدم واجهات Unicode.
+**Audio** (new in 1.1.1)
+- Drop a song (MP3, M4A, FLAC, OGG, OPUS, WMA) and edit title, artist, album and year.
+- Embed a cover picture (JPG and PNG are stored byte for byte, other formats become JPEG).
+- Add lyrics by typing or loading a `.txt` or `.lrc` file. Lyrics are stored as plain text.
+- The song is written to a temporary copy, checked, then replaces the original. If anything fails the original stays untouched. An optional `.bak` backup is available.
 
-المجلدات الجديدة لها هذا المحتوى تماما، بنهايات أسطر CRLF:
+**Settings** (gear button)
+- Theme: AMOLED black or white. Language: English or Arabic.
+- Your own UI font: pick a `.ttf` or `.otf` file. It is only read, not installed. If the file is missing or broken icona goes back to the default font.
+- Right-click menu entry, invisible-name default, check for updates, and a window that explains every setting.
+- Settings are saved in `icona.ini` next to the exe (or in `%LOCALAPPDATA%\icona` if that folder is read-only).
 
-```ini
-[.ShellClassInfo]
-IconResource=folder.ico,0
-[ViewState]
-Mode=
-Vid=
-FolderType=Generic
-```
+## Screenshots
 
-المسار نسبي، لذلك انقل المجلد كاملا بملفاته المخفية حتى تبقى الأيقونة. النقل إلى نظام ملفات أو خدمة لا تحفظ سمات ويندوز قد يستلزم تطبيق الأيقونة مجددا. عند تكرار الاسم ينشأ `الاسم (2)` بدلا من تعديل مجلد موجود. البرنامج لا يغير الصور الأصلية. لا يطلب صلاحيات مسؤول ولا يعدل Registry ولا يعيد تشغيل Explorer.
+| Audio tab | Song details |
+|---|---|
+| ![Audio tab](docs/screenshots/audio-tab.jpg) | ![Song details](docs/screenshots/audio-details.jpg) |
 
-يستدعي البرنامج `SHChangeNotify` للمجلد وأبيه، باستعمال PIDL يدعم Unicode. ظهور الأيقونة فورا في Explorer على Windows الحقيقي لم يتم التحقق منه في هذا التسليم. لو تأخر العرض، جرب F5. لا يوجد وعد بأن كل حالات كاش Explorer على جميع الأجهزة ستتحدث فورا.
+| Settings | Light theme |
+|---|---|
+| ![Settings](docs/screenshots/settings.jpg) | ![Light theme](docs/screenshots/main-light.jpg) |
 
-تحويل الصور يحافظ على النسبة والشفافية، وينشئ ICO متعدد الأحجام 16/24/32/48/64/128/256. ملفات ICO الأصلية تفحص ثم تنسخ دون تغيير. صور WEBP الثابتة مدعومة؛ الصور المتحركة ليست مدعومة في هذه النسخة. حدود الأمان: حجم صورة 64 MiB وأبعاد مفكوكة حتى 48 مليون بكسل. الجذور وروابط المجلدات وJunctions لا تعدل.
+## Download and run
 
-## البناء من المصدر
-ثبت .NET 10 SDK، ثم افتح Terminal في مجلد المصدر وشغل:
+Download `icona.exe` from the latest release and double-click it. Windows 10/11, x64. The .NET runtime is inside the file, which is why it is about 50 MB. `icona.ico` is the app icon, provided separately.
+
+The exe is not code-signed, so Windows SmartScreen may warn about an unknown app. Check the SHA-256 shown on the release page.
+
+## Build from source
+
+Install the .NET 10 SDK, then run:
 
 ```powershell
 dotnet publish FolderIcon.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o dist
 ```
 
-أو شغل `build.cmd`. الناتج المطلوب وحده: `dist\ايقونة.exe`.
-الأمر يعمل على Windows، ويمكن البناء المتقاطع أيضا على Linux بفضل EnableWindowsTargeting. `csc.exe` بمفرده لا يدمج بيئة .NET الحديثة في ملف مستقل، لذلك استعمل أمر publish أعلاه.
+or run `build.cmd`. The output is `dist\icona.exe`.
 
-المشروع مكتوب C# / WinForms. لا توجد حزم NuGet لتصوير الواجهة أو تحويل PNG/JPG. تحويل WEBP يستخدم DLL صغيرا مبنيا من libwebp 1.6.0، مضمن داخل EXE عند النشر. الملف `vendor/foldericon-webp.dll` موجود في المصدر لسهولة البناء. غلافه C في `vendor/webp-wrapper.c`، ومصدر المكتبة الأصلي داخل `vendor/libwebp-1.6.0.tar.gz` مع ترخيصها. لا يعتمد DLL على Visual C++ Redistributable؛ يعتمد على مكتبات نظام Windows فقط.
+C# / WinForms. Packages: TagLibSharp (audio tags). Image conversion is built in. WEBP decoding uses a small native DLL built from libwebp 1.6.0 (`vendor/`).
 
-ملف EXE مستقل لكنه يفك مكتبات .NET الأصلية داخليا في كاش مؤقت عند أول تشغيل. لا يلزم الاحتفاظ بملفات بجواره. اختيار اللغة هو الإعداد الوحيد الذي يحفظه البرنامج. لا توجد مكتبة أيقونات داخلية أو سجل عمليات أو حفظ لمسار الإخراج أو تطبيق على عدة مجلدات موجودة دفعة واحدة.
+## Notes
 
-## التوافق والحدود
+- Windows Explorer may need F5 or the Refresh icons button to show a new icon at once.
+- Lyrics are not synced. `.lrc` timestamps stay in the text.
+- Not every music player shows embedded lyrics or covers.
+- Third-party licences: `THIRD-PARTY-NOTICES.txt` and the files in `vendor/`.
 
-لم يتحقق التشغيل على Windows أصلي في هذا التسليم. سلوك كاش Explorer وSmartScreen وكل إعدادات DPI والأجهزة غير مضمون. صور الواجهة من بيئة توافق. النسخة للتجربة، وليست ضمانا بعدم وجود أخطاء.
+## Contact
 
-## تراخيص المكونات
-راجع `THIRD-PARTY-NOTICES.txt` وملفات ترخيص libwebp. هذه تراخيص مكونات خارجية وليست ترخيصا جديدا مفروضا على كود أحمد. لم يضف ترخيص MIT للمشروع نفسه.
-
-## التواصل
+Ahmed Roza
 WhatsApp: https://wa.me/201095064150
 Instagram: https://www.instagram.com/ahmed_roza_
-
-## مراجع التنفيذ
-- Windows desktop.ini: https://learn.microsoft.com/en-us/windows/win32/shell/how-to-customize-folders-with-desktop-ini
-- SHChangeNotify: https://learn.microsoft.com/en-us/windows/win32/api/shlobj_core/nf-shlobj_core-shchangenotify
-- libwebp source: https://storage.googleapis.com/downloads.webmproject.org/releases/webp/libwebp-1.6.0.tar.gz
-
-## ملاحظات للمطور
-- يتعمد البرنامج استعمال `Environment.ProcessPath` لتحديد مجلد EXE الحقيقي، وليس مجلد فك المكتبات المؤقت.
-- فك ضغط ونقل مكتبات .NET الأصلية يديرهما نشر SingleFile تلقائيا. `RootNamespace` ثابت للحفاظ على أسماء الموارد المضمنة مع الاسم العربي للملف التنفيذي.
-- يقرأ `desktop.ini` الموجود، ويحذف مفاتيح الأيقونة القديمة فقط قبل إضافة `IconResource`. تبقى الإعدادات الأخرى، مثل `InfoTip`.
-- قبل تغيير ملفات التخصيص تؤخذ نسخة في الذاكرة من محتوياتها وسماتها؛ إذا فشلت الكتابة يحاول البرنامج إرجاعها. لا يسجل تاريخا دائما ولا يحتفظ بنسخ من ملفات المستخدم.
-- العمليات تعمل في خلفية الواجهة، بينما تعطل أزرار تغيير الوضع مؤقتا لمنع تعديل الإعدادات أثناء الدفعة.
-- لا توجد اتصالات شبكة تلقائية؛ روابط التواصل تفتح فقط بعد ضغط المستخدم عليها.
-- أبلغ عن المشكلة مع نسخة Windows، امتداد الصورة، العملية المستخدمة، ونص رسالة الخطأ. لا يلزم إرسال ملفات شخصية لتشخيص أولي.
-
-## سجل النسخ
-### 1.0.1
-- اسم العرض والملف التنفيذي أصبح `ايقونة` / `ايقونة.exe`.
-- اسم خانة التواصل أصبح `Ahmed Roza` في اللغتين.
-- لا تغيير في آلية ثبات الأيقونة أو التحويل أو إعادة الضبط.
-
-### 1.0.0
-- النسخة الأولى: إنشاء وتخصيص المجلدات، التحويل، السحب المتعدد، AR/EN وإزالة التخصيص.

@@ -1,16 +1,8 @@
-icon 1.0.3
+icona 1.1.1
 Target: Windows 10/11 x64
 C#: .NET 10, WinForms
 Build SDK: 10.0.404
-Bundled runtime: 10.0.15
-Native WEBP decoder: libwebp 1.6.0, x64 MinGW GCC 10-posix, static C runtime
-Name hiding uses non-breaking spaces, not a truly empty name. Collision handling uses additional invisible spaces.
-Only the last batch of new folders from this app session is affected; existing folders and video mode are unchanged.
-Wine Explorer shows blank folder names. Native Windows Explorer icon rendering/cache refresh remains unverified.
-v1.0.3 renames the app/window/executable metadata to icon and adds the hide-name button.
-All v1.0.2 features remain: opt-in context menu, verified self-update, folder drag/drop, icon store, video moved into an icon folder without copying.
-EXE/DLL inputs: extracts first icon resource without running the selected program, builds seven ICO frames.
-Folder to ICO: top-level images only, fresh output directory, duplicate basenames get suffixes, sources unchanged.
-Manual update check has explicit up-to-date/error/newer-version status.
-Themes: AMOLED black / white, saved per user. Lightweight button-hover color transitions respect Windows reduced-animation settings. No new image assets, fonts, libraries or frameworks.
-Refresh icons: non-disruptive ie4uinit -show plus shell notification, no Explorer restart or database-file deletion. Native Windows utility behavior remains unverified.
+Packages: TagLibSharp 2.3.0
+Native WEBP decoder: libwebp 1.6.0 (vendor/)
+New in 1.1.0/1.1.1: Audio section (cover, details, lyrics), custom UI font, settings window with explanations, confirm window, As is fit mode, invisible names by default, output next to the source.
+Self-update downloads icona.exe from the latest GitHub release and checks size and SHA-256 before replacing.

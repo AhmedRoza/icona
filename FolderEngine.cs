@@ -27,18 +27,35 @@ public static class FolderEngine
         return path;
     }
 
-    public static string Create(string parent, string sourceName, byte[] ico)
+    public static string SafeName(string raw)
     {
-        if (!Directory.Exists(parent)) throw new DirectoryNotFoundException(parent);
-        string name = Path.GetFileNameWithoutExtension(sourceName).Trim().TrimEnd('.',' ');
+        string name = (raw ?? "").Trim().TrimEnd('.',' ');
         foreach (char c in Path.GetInvalidFileNameChars()) name = name.Replace(c, '_');
         if (string.IsNullOrWhiteSpace(name)) name = "Folder";
         if (Regex.IsMatch(name.Split('.')[0], @"^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$", RegexOptions.IgnoreCase)) name = "_" + name;
+        return name;
+    }
+    // New folder named after the source file.
+    public static string Create(string parent, string sourceName, byte[] ico) => CreateCore(parent, SafeName(Path.GetFileNameWithoutExtension(sourceName)), false, ico);
+    // New folder with a name the user typed.
+    public static string CreateNamed(string parent, string name, byte[] ico) => CreateCore(parent, SafeName(name), false, ico);
+    // New folder with no visible name: 1, 2, 3... non-breaking spaces. Taken names are skipped, so any number of them can coexist.
+    public static string CreateInvisible(string parent, byte[] ico) => CreateCore(parent, "", true, ico);
+
+    // The default place for a new folder: right beside the icon file it came from.
+    public static string Destination(string sourceFile, string? chosen) =>
+        !string.IsNullOrWhiteSpace(chosen) ? chosen! : Path.GetDirectoryName(Path.GetFullPath(sourceFile))!;
+
+    static string CreateCore(string parent, string name, bool invisible, byte[] ico)
+    {
+        if (!Directory.Exists(parent)) throw new DirectoryNotFoundException(parent);
         // Existing folders are never silently reused. Reserve the name atomically on Windows.
         string target = "";
-        for (int i = 1; i < 10000; i++)
+        int max = invisible ? 200 : 10000;
+        for (int i = 1; i < max; i++)
         {
-            string candidate = Path.Combine(parent, i == 1 ? name : $"{name} ({i})");
+            string leaf = invisible ? new string('\u00A0', i) : (i == 1 ? name : $"{name} ({i})");
+            string candidate = Path.Combine(parent, leaf);
             if (OperatingSystem.IsWindows())
             {
                 if (CreateDirectoryW(candidate, IntPtr.Zero)) { target = candidate; break; }

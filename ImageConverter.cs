@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 
 namespace FolderIcon;
 
-public enum ImageFit { Center, Crop, Stretch }
+public enum ImageFit { Center, Crop, Stretch, AsIs }
 
 public static class ImageConverter
 {
@@ -25,11 +25,21 @@ public static class ImageConverter
         using var output = new MemoryStream(); using var writer = new BinaryWriter(output);
         int[] sizes = [16,24,32,48,64,128,256];
         var frames = new List<byte[]>();
+        Bitmap? pad = null;
+        if (fit == ImageFit.AsIs)
+        {
+            // No stretch, no crop, no enlarging: the pixels stay as they are on a transparent square.
+            int side = Math.Max(image.Width, image.Height);
+            if (side > 256) { pad = SquarePad(image, side); var shrunk = RenderSquare(pad, 256, ImageFit.Stretch); pad.Dispose(); pad = shrunk; side = 256; }
+            else pad = SquarePad(image, side);
+            sizes = AsIsSizes(side);
+        }
         foreach(int size in sizes)
         {
-            using var square = RenderSquare(image,size,fit);
+            using var square = pad != null ? (size == pad.Width ? new Bitmap(pad) : RenderSquare(pad,size,ImageFit.Stretch)) : RenderSquare(image,size,fit);
             using var png=new MemoryStream(); square.Save(png,ImageFormat.Png); frames.Add(png.ToArray());
         }
+        pad?.Dispose();
         writer.Write((ushort)0); writer.Write((ushort)1); writer.Write((ushort)sizes.Length);
         int offset=6+sizes.Length*16;
         for(int i=0;i<sizes.Length;i++)
@@ -40,6 +50,21 @@ public static class ImageConverter
         }
         foreach(var frame in frames) writer.Write(frame);
         return output.ToArray();
+    }
+    public static int[] AsIsSizes(int side)
+    {
+        var list = new List<int>();
+        foreach (int n in new[]{16,24,32,48,64,128,256}) if (n < side) list.Add(n);
+        list.Add(side); return list.ToArray();
+    }
+    public static Bitmap SquarePad(Bitmap image,int side)
+    {
+        var pad=new Bitmap(side,side,PixelFormat.Format32bppArgb);
+        using var g=Graphics.FromImage(pad);g.Clear(Color.Transparent);
+        g.CompositingMode=CompositingMode.SourceCopy;g.InterpolationMode=InterpolationMode.NearestNeighbor;g.PixelOffsetMode=PixelOffsetMode.Half;
+        int x=(side-image.Width)/2,y=(side-image.Height)/2;
+        g.DrawImage(image,new Rectangle(x,y,image.Width,image.Height),0,0,image.Width,image.Height,GraphicsUnit.Pixel);
+        return pad;
     }
     public static Bitmap RenderSquare(Bitmap image,int size,ImageFit fit)
     {
@@ -74,6 +99,7 @@ public static class ImageConverter
             if(len==0||off<6+16*count||(ulong)off+len>(ulong)bytes.Length)throw new InvalidDataException("Truncated ICO frame.");
         }
     }
+    public static Bitmap LoadForCover(string path)=>LoadBitmap(path);
     static Bitmap LoadBitmap(string path)
     {
         if(Path.GetExtension(path).Equals(".webp",StringComparison.OrdinalIgnoreCase))return LoadWebP(path);
