@@ -9,7 +9,7 @@ public static class ShellRefresh
         if(File.Exists(utility))
         {
             using var process=Process.Start(new ProcessStartInfo(utility,"-show"){UseShellExecute=false,CreateNoWindow=true});
-            if(process!=null){using var limit=new CancellationTokenSource(TimeSpan.FromSeconds(15));await process.WaitForExitAsync(limit.Token);utilityRan=process.ExitCode==0;}
+            if(process!=null){using var limit=new CancellationTokenSource(TimeSpan.FromSeconds(15));try{await process.WaitForExitAsync(limit.Token);utilityRan=process.ExitCode==0;}catch(OperationCanceledException){try{process.Kill();}catch{}}}
         }
         SHChangeNotify(0x08000000,0,IntPtr.Zero,IntPtr.Zero);
         return utilityRan;

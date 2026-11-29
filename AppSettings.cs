@@ -1,42 +1,28 @@
 namespace FolderIcon;
 
-// Tiny key=value settings file. Kept next to the exe when that folder is writable (portable),
-// otherwise in the user's LocalAppData. Older language/theme files are still read.
+// Tiny key=value settings file: icona-data\icona.ini next to the exe. Nothing is written elsewhere.
 public static class AppSettings
 {
     public static string? Lang, Theme, Font;
-    public static bool Invisible = true;
+    public static bool Invisible = true, PermanentDelete;
+    public static string RenameWords = "";
     public static ImageFit Fit = ImageFit.Stretch;
     static string? path;
-    static string LegacyDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FolderIcon");
-
     public static string FilePath(string? exeDir = null)
     {
         bool cache = exeDir == null;
         if (path != null && cache) return path;
-        exeDir ??= Path.GetDirectoryName(Environment.ProcessPath) ?? AppContext.BaseDirectory;
-        string beside = Path.Combine(exeDir, "icona.ini");
-        string fallback = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "icona", "icona.ini");
-        string chosen;
-        if (File.Exists(beside)) chosen = beside;
-        else if (File.Exists(fallback)) chosen = fallback;
-        else chosen = CanWrite(exeDir) ? beside : fallback;
+        string chosen = Path.Combine(DataDir.PathFor(exeDir), "icona.ini");
+        // 1.2.1 and older kept icona.ini beside the exe: move it into icona-data (once)
+        string old = Path.Combine(exeDir ?? DataDir.ExeDir, "icona.ini");
+        try { if (File.Exists(old) && !File.Exists(chosen) && DataDir.Ensure(exeDir)) File.Move(old, chosen); } catch { }
         if (cache) path = chosen;
         return chosen;
-    }
-    static bool CanWrite(string dir)
-    {
-        try
-        {
-            string probe = Path.Combine(dir, ".icona-" + Guid.NewGuid().ToString("N") + ".tmp");
-            File.WriteAllBytes(probe, [0]); File.Delete(probe); return true;
-        }
-        catch { return false; }
     }
 
     public static void Load(string? file = null)
     {
-        Lang = null; Theme = null; Font = null; Invisible = true; Fit = ImageFit.Stretch;
+        Lang = null; Theme = null; Font = null; Invisible = true; PermanentDelete = false; RenameWords = ""; IconStyle.Reset(); Fit = ImageFit.Stretch;
         file ??= FilePath();
         try
         {
@@ -49,6 +35,9 @@ public static class AppSettings
                     if (k == "lang" && v is "ar" or "en") Lang = v;
                     else if (k == "theme" && v is "light" or "dark") Theme = v;
                     else if (k == "invisible") Invisible = v != "0";
+                    else if (k == "style") IconStyle.Load(v);
+                    else if (k == "permanent") PermanentDelete = v == "1";
+                    else if (k == "rnwords") RenameWords = v;
                     else if (k == "fit" && Enum.TryParse<ImageFit>(v, true, out var fit) && Enum.IsDefined(fit)) Fit = fit;
                     else if (k == "font" && v.Length > 0) Font = v;
                 }
@@ -56,8 +45,6 @@ public static class AppSettings
             }
         }
         catch { }
-        try { string s = File.ReadAllText(Path.Combine(LegacyDir, "language.txt")).Trim(); if (s is "ar" or "en") Lang = s; } catch { }
-        try { string s = File.ReadAllText(Path.Combine(LegacyDir, "language.txt.theme")).Trim(); if (s is "light" or "dark") Theme = s; } catch { }
     }
 
     public static void Save(string? file = null)
@@ -65,8 +52,9 @@ public static class AppSettings
         file ??= FilePath();
         try
         {
+            if (file == path && !DataDir.Ensure()) return; // read-only location: reported once at startup
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-            File.WriteAllText(file, $"lang={Lang ?? ""}\r\ntheme={Theme ?? ""}\r\ninvisible={(Invisible ? 1 : 0)}\r\nfont={Font ?? ""}\r\nfit={Fit}\r\n");
+            File.WriteAllText(file, $"lang={Lang ?? ""}\r\ntheme={Theme ?? ""}\r\ninvisible={(Invisible ? 1 : 0)}\r\nfont={Font ?? ""}\r\nstyle={IconStyle.Serialize()}\r\npermanent={(PermanentDelete ? 1 : 0)}\r\nrnwords={RenameWords.Replace("\r", " ").Replace("\n", " ")}\r\nfit={Fit}\r\n");
         }
         catch { }
     }

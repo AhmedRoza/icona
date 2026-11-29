@@ -6,3 +6,5 @@ renamed-dist/
 *.user
 *.suo
 .vs/
+
+icona-data/

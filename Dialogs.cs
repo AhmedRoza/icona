@@ -143,7 +143,8 @@ public sealed record ConfirmResult(string? Location, bool Invisible, string? Nam
 public sealed class ConfirmDialog : Popup
 {
     readonly string[] files; readonly TextBox loc = new(), name = new(); readonly CheckBox invis = new();
-    readonly RadioButton[] fits = { new(), new(), new(), new(), new() }; public readonly FitThumb[] thumbs = { new(), new(), new(), new(), new() };
+    readonly RadioButton[] fits = { new(), new(), new(), new(), new(), new() }; public readonly FitThumb[] thumbs = { new(), new(), new(), new(), new(), new() };
+    AutoChoice? autoChoice;
     readonly Label summary = new(); readonly string? singleDir;
     public ConfirmResult? Result;
     public static string? CommonDir(IEnumerable<string> files)
@@ -176,39 +177,48 @@ public sealed class ConfirmDialog : Popup
         invis.CheckedChanged += (_, _) => { name.Enabled = !invis.Checked && files.Length == 1; Refresh2(); };
         name.Enabled = !invisible && files.Length == 1; name.TextChanged += (_, _) => Refresh2();
         Lbl(ui.T("If the image is not square", "لو الصورة مش مربعة"), 20, 252, 400, 20, ui.Muted);
-        string[] fe = { "Center", "Crop", "Stretch", "As is", "Circle" }, fa = { "توسيط", "قص", "تمديد", "زي ما هي", "دائرة" };
-        for (int i = 0; i < 5; i++)
+        string[] fe = { "Center", "Stretch", "Circle", "Crop", "Auto", "As is" }, fa = { "توسيط", "تمديد", "دائرة", "قص", "تلقائي", "كما هي" };
+        for (int i = 0; i < 6; i++)
         {
             fits[i].Text = ui.T(fe[i], fa[i]); fits[i].ForeColor = ui.Ink; fits[i].Cursor = Cursors.Hand; fits[i].AutoSize = false;
-            fits[i].Checked = (int)fit == i; Place(fits[i], 20 + i * 80, 274, 80, 26);
+            fits[i].Checked = (int)fit == i; Place(fits[i], 20 + i * 67, 274, 67, 26);
             fits[i].CheckedChanged += (_, _) => Refresh2();
-            int k = i; thumbs[i].Light = ui.Light; thumbs[i].Accent = ui.Gold; thumbs[i].BackColor = ui.Bg; Place(thumbs[i], 20 + i * 80 + 8, 304, 64, 64);
+            int k = i; thumbs[i].Light = ui.Light; thumbs[i].Accent = ui.Gold; thumbs[i].BackColor = ui.Bg; Place(thumbs[i], 20 + i * 67 + 2, 304, 63, 63);
             thumbs[i].Click += (_, _) => fits[k].Checked = true;
         }
         try
         {
             using var src = ImageConverter.LoadForCover(files[0]);
-            for (int i = 0; i < 5; i++) thumbs[i].Img = ImageConverter.Preview(src, 64, (ImageFit)i);
+            for (int i = 0; i < 6; i++) thumbs[i].Img = ImageConverter.Preview(src, 64, (ImageFit)i);
+            autoChoice = AutoFit.Choose(src);
         }
         catch { foreach (var th in thumbs) th.Visible = false; }
         Divider(378);
         summary.ForeColor = ui.Ink; summary.TextAlign = ContentAlignment.TopLeft; summary.BackColor = ui.Card; summary.Padding = new Padding(10, 8, 10, 8);
-        Place(summary, 20, 392, 400, 132);
-        var ok = Btn(ui.T("Confirm", "تأكيد"), 20, 542, 190, 40, ui.Gold, ui.Light ? Color.White : Color.Black);
-        var cancel = Btn(ui.T("Cancel", "إلغاء"), 230, 542, 190, 40, ui.Card, ui.Ink);
+        Place(summary, 20, 392, 400, 140);
+        var ok = Btn(ui.T("Confirm", "تأكيد"), 20, 546, 190, 40, ui.Gold, ui.Light ? Color.White : Color.Black);
+        var cancel = Btn(ui.T("Cancel", "إلغاء"), 230, 546, 190, 40, ui.Card, ui.Ink);
         ok.Click += (_, _) => Accept(); cancel.Click += (_, _) => { DialogResult = DialogResult.Cancel; Close(); };
         AcceptButton = ok; Refresh2();
         if (ui.Arabic) foreach (var c in new Control[] { summary }) c.RightToLeft = RightToLeft.Yes;
     }
-    ImageFit CurrentFit() { for (int i = 0; i < 5; i++) if (fits[i].Checked) return (ImageFit)i; return ImageFit.Stretch; }
+    ImageFit CurrentFit() { for (int i = 0; i < 6; i++) if (fits[i].Checked) return (ImageFit)i; return ImageFit.Stretch; }
     string FitName(ImageFit f) => f switch
     {
+        ImageFit.Auto => AutoName(),
         ImageFit.Center => ui.T("centered, nothing cut", "متوسطة من غير قص"),
         ImageFit.Crop => ui.T("cropped to a square", "مقصوصة لمربع"),
         ImageFit.Circle => ui.T("cropped to a circle, corners transparent", "مقصوصة على شكل دائرة والأركان شفافة"),
         ImageFit.AsIs => ui.T("as is: no stretch, no crop, no enlarging", "زي ما هي: من غير تمديد ولا قص ولا تكبير"),
         _ => ui.T("stretched to fill the square", "ممدودة تملا المربع")
     };
+    string AutoName()
+    {
+        if (autoChoice == null) return ui.T("automatic: the best mode is chosen for each image", "تلقائي: البرنامج يختار أنسب وضع لكل صورة");
+        string chosen = FitName(autoChoice.Fit), why = ui.T(autoChoice.En, autoChoice.Ar);
+        string head = ui.T("automatic: ", "تلقائي: ") + chosen + " (" + why + ")";
+        return files.Length > 1 ? head + ui.T("; shown for the first image, each image is judged separately", "؛ ده للصورة الأولى، وكل صورة بتتحلل لوحدها") : head;
+    }
     void Refresh2()
     {
         string where = loc.Text.Trim().Length > 0 ? loc.Text.Trim() : ui.T("next to each icon file", "جنب كل ملف أيقونة");
@@ -220,8 +230,8 @@ public sealed class ConfirmDialog : Popup
     void Accept()
     {
         string l = loc.Text.Trim();
-        if (l.Length > 0 && !Directory.Exists(l)) { MessageBox.Show(this, ui.T("This location does not exist.", "المكان ده مش موجود."), "icona", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
-        if (!invis.Checked && files.Length == 1 && name.Text.Trim().Length == 0) { MessageBox.Show(this, ui.T("Type a folder name, or tick Invisible name.", "اكتب اسم للفولدر أو فعّل الاسم غير المرئي."), "icona", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+        if (l.Length > 0 && !Directory.Exists(l)) { MsgBox.Show(this, ui.T("This location does not exist.", "المكان ده مش موجود."), "icona", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+        if (!invis.Checked && files.Length == 1 && name.Text.Trim().Length == 0) { MsgBox.Show(this, ui.T("Type a folder name, or tick Invisible name.", "اكتب اسم للفولدر أو فعّل الاسم غير المرئي."), "icona", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
         Result = new ConfirmResult(l.Length == 0 ? null : l, invis.Checked, !invis.Checked && files.Length == 1 ? name.Text.Trim() : null, CurrentFit());
         DialogResult = DialogResult.OK; Close();
     }
@@ -234,7 +244,7 @@ public sealed class SettingsDialog : Popup
     public SettingsOutcome Outcome = SettingsOutcome.None; public bool NewLight, NewArabic;
     readonly Label msg = new(); readonly Button check, upd;
     public SettingsDialog(Ui ui, bool menuOn, Func<bool, string?> setMenu, Func<Task<string>> checkUpdates, Func<string?> newVersion, string version, Func<string?, string?>? setFont = null)
-        : base(ui, ui.T("Settings", "الإعدادات"), 420, 520)
+        : base(ui, ui.T("Settings", "الإعدادات"), 420, 580)
     {
         NewLight = ui.Light; NewArabic = ui.Arabic;
         Color sel = ui.Gold, selFore = ui.Light ? Color.White : Color.Black;
@@ -260,28 +270,40 @@ public sealed class SettingsDialog : Popup
             using var dlg = new OpenFileDialog { Filter = "Fonts|*.ttf;*.otf;*.ttc", Title = ui.T("Choose a font file", "اختار ملف الخط") };
             if (dlg.ShowDialog(this) != DialogResult.OK) return;
             string? err = setFont!(dlg.FileName);
-            if (err != null) { MessageBox.Show(this, ui.T("This font cannot be used: ", "الخط ده مينفعش: ") + err + "\r\n" + ui.T("The current font was kept.", "فضل الخط الحالي."), "icona", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+            if (err != null) { MsgBox.Show(this, ui.T("This font cannot be used: ", "الخط ده مينفعش: ") + err + "\r\n" + ui.T("The current font was kept.", "فضل الخط الحالي."), "icona", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
             Outcome = SettingsOutcome.Restyle; DialogResult = DialogResult.Retry; Close();
         };
         fontDef.Click += (_, _) => { setFont!(null); Outcome = SettingsOutcome.Restyle; DialogResult = DialogResult.Retry; Close(); };
         Divider(196);
-        var menu = new CheckBox { Text = ui.T("Add \"Change icon\" to the right-click menu", "إضافة \"تغيير الأيقونة\" لقائمة الكليك يمين"), Checked = menuOn, ForeColor = ui.Ink, Cursor = Cursors.Hand, AutoSize = false };
+        var menu = new CheckBox { Text = ui.T("Add \"icona\" to the right-click menu (folders, videos)", "إضافة \"icona\" لقائمة الكليك يمين (فولدرات وفيديو)"), Checked = menuOn, ForeColor = ui.Ink, Cursor = Cursors.Hand, AutoSize = false };
         Place(menu, 20, 208, 380, 26);
         bool reverting = false;
         menu.CheckedChanged += (_, _) =>
         {
             if (reverting) return;
             string? err = setMenu(menu.Checked);
-            if (err != null) { reverting = true; menu.Checked = !menu.Checked; reverting = false; MessageBox.Show(this, err, "icona", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+            if (err != null) { reverting = true; menu.Checked = !menu.Checked; reverting = false; MsgBox.Show(this, err, "icona", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
         };
         var inv = new CheckBox { Text = ui.T("Invisible name for new folders (default)", "اسم غير مرئي للفولدرات الجديدة (الافتراضي)"), Checked = AppSettings.Invisible, ForeColor = ui.Ink, Cursor = Cursors.Hand, AutoSize = false };
         Place(inv, 20, 242, 380, 26);
         inv.CheckedChanged += (_, _) => { AppSettings.Invisible = inv.Checked; AppSettings.Save(); };
-        Divider(284);
-        check = Btn(ui.T("Check for updates", "التحقق من التحديثات"), 20, 298, 200, 34, ui.Card, ui.Ink);
-        var ver = Lbl("icona " + version, 230, 298, 170, 34, ui.Muted); ver.TextAlign = ui.Arabic ? ContentAlignment.MiddleLeft : ContentAlignment.MiddleRight; ver.RightToLeft = RightToLeft.No;
-        msg.ForeColor = ui.Muted; msg.TextAlign = ContentAlignment.TopLeft; Place(msg, 20, 340, 380, 42);
-        upd = Btn("", 20, 386, 380, 34, ui.Gold, selFore); upd.Visible = false;
+        Color red = ui.Light ? Color.FromArgb(165, 50, 40) : Color.FromArgb(241, 120, 108);
+        var perm = new CheckBox { Text = ui.T("Permanently delete icon", "مسح نهائي للأيقونة"), Checked = AppSettings.PermanentDelete, ForeColor = red, Font = Ui.F(9, FontStyle.Bold), Cursor = Cursors.Hand, AutoSize = false };
+        Place(perm, 20, 276, 380, 26);
+        var permNote = Lbl(ui.T("Reset then deletes folder.ico for good: no Recycle Bin, no picture kept.", "الريسيت هيمسح folder.ico نهائيا: من غير سلة ومن غير صورة محفوظة."), 44, 302, 356, 20, ui.Muted, 8.5f);
+        bool permRevert = false;
+        perm.CheckedChanged += (_, _) =>
+        {
+            if (permRevert) return;
+            if (perm.Checked && MsgBox.Show(this, ui.T("Reset will delete folder.ico permanently. It will not go to the Recycle Bin and no picture of the icon is kept. Turn this on?", "الريسيت هيمسح folder.ico نهائيا. مش هيروح سلة المحذوفات ومفيش صورة هتتحفظ من الأيقونة. تشغّل ده؟"), ui.T("Permanently delete icon", "مسح نهائي للأيقونة"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning, true) != DialogResult.Yes)
+            { permRevert = true; perm.Checked = false; permRevert = false; return; }
+            AppSettings.PermanentDelete = perm.Checked; AppSettings.Save();
+        };
+        Divider(332);
+        check = Btn(ui.T("Check for updates", "التحقق من التحديثات"), 20, 346, 200, 34, ui.Card, ui.Ink);
+        var ver = Lbl("icona " + version, 230, 346, 170, 34, ui.Muted); ver.TextAlign = ui.Arabic ? ContentAlignment.MiddleLeft : ContentAlignment.MiddleRight; ver.RightToLeft = RightToLeft.No;
+        msg.ForeColor = ui.Muted; msg.TextAlign = ContentAlignment.TopLeft; Place(msg, 20, 388, 380, 42);
+        upd = Btn("", 20, 434, 380, 34, ui.Gold, selFore); upd.Visible = false;
         upd.Click += (_, _) => { Outcome = SettingsOutcome.Update; DialogResult = DialogResult.OK; Close(); };
         void ShowUpd() { string? v = newVersion(); if (v != null) { upd.Text = ui.T("Update to v" + v, "تحديث إلى v" + v); upd.Visible = true; } }
         ShowUpd();
@@ -291,7 +313,7 @@ public sealed class SettingsDialog : Popup
             string r = await checkUpdates(); if (IsDisposed) return;
             msg.Text = r; ShowUpd(); check.Enabled = true;
         };
-        var explain = Btn(ui.T("What does each setting do?", "إيه وظيفة كل إعداد؟"), 20, 458, 380, 40, ui.Card, ui.Gold);
+        var explain = Btn(ui.T("What does each setting do?", "إيه وظيفة كل إعداد؟"), 20, 520, 380, 40, ui.Card, ui.Gold);
         explain.Click += (_, _) => { using var d = new ExplainDialog(ui); d.ShowDialog(this); };
     }
 }
@@ -303,9 +325,18 @@ public sealed class ExplainDialog : Popup
         (ui.T("Theme", "المظهر"), ui.T("Switches the whole app between AMOLED black and white. It is remembered next time.", "بيبدّل البرنامج كله بين الأسود (AMOLED) والأبيض. وبيتحفظ للمرة الجاية.")),
         (ui.T("Language", "اللغة"), ui.T("Arabic or English. Arabic also flips the layout to right-to-left.", "عربي أو إنجليزي. العربي بيقلب الشاشة من اليمين لليسار.")),
         (ui.T("Font", "الخط"), ui.T("Pick your own font file (.ttf or .otf) for the whole app, Arabic included. The file is only read, never copied or installed. If the font is missing or broken, icona quietly goes back to the normal font. \"Default\" removes your choice.", "اختار ملف خط بتاعك (.ttf أو .otf) يتطبق على البرنامج كله بالعربي كمان. الملف بيتقرأ بس ومش بيتنسخ ولا بيتثبت. لو الخط ناقص أو بايظ البرنامج بيرجع للخط العادي لوحده. زر \"الافتراضي\" بيشيل اختيارك.")),
-        (ui.T("Right-click menu", "قائمة الكليك يمين"), ui.T("Adds \"Change folder icon with icona\" when you right-click a folder in Explorer. It is for your Windows user only and needs no admin. Untick it to remove it.", "بيضيف \"تغيير أيقونة المجلد بـ icona\" لما تضغط كليك يمين على أي فولدر. لمستخدم ويندوز بتاعك بس ومش محتاج أدمن. شيل العلامة وهتتشال.")),
-        (ui.T("Invisible name", "الاسم غير المرئي"), ui.T("New folders are created with no visible name. Windows cannot use a truly empty name, so it uses blank spaces. Each new folder gets a different number of blank spaces, so 10 or more never clash. In the confirmation window you can turn it off for one batch and type a name.", "الفولدرات الجديدة بتتعمل من غير اسم ظاهر. ويندوز مش بيقبل اسم فاضي فعلاً فبنستخدم مسافات فاضية. كل فولدر بياخد عدد مسافات مختلف فمهما كان عددهم مفيش تعارض. وفي نافذة التأكيد تقدر توقفه لدفعة واحدة وتكتب اسم.")),
-        (ui.T("Fit and Circle", "التوسيط والدائرة"), ui.T("Decides what happens to an image that is not square. Center keeps all of it, Crop cuts the edges, Stretch fills the square, As is never enlarges, and Circle crops to a round icon with transparent corners. The confirm window shows each result before you accept.", "بيحدد إيه اللي يحصل لو الصورة مش مربعة. التوسيط بيحافظ على الصورة كلها، القص بيقص الأطراف، التمديد بيملا المربع، زي ما هي من غير تكبير، والدائرة بتقص الصورة دايرة والأركان شفافة. نافذة التأكيد بتعرض كل نتيجة قبل ما تأكد.")),
+        (ui.T("Right-click menu", "قائمة الكليك يمين"), ui.T("Adds \"icona\" to the right-click menu of folders and video files in Explorer. It is written only for your Windows user (HKCU, no admin) and untick removes every key it wrote, so nothing is left behind.", "بيضيف \"icona\" لقائمة الكليك يمين للفولدرات وملفات الفيديو. بيتكتب لمستخدم ويندوز بتاعك بس (HKCU ومن غير أدمن)، ولما تشيل العلامة كل المفاتيح اللي كتبها بتتمسح ومفيش حاجة بتفضل.")),
+        (ui.T("Invisible name", "الاسم غير المرئي"), ui.T("New folders, and the new folder around a video in the Video tab, are created with no visible name. Windows cannot use a truly empty name, so it uses blank spaces. Each new folder gets a different number of blank spaces, so 10 or more never clash. In the confirmation window you can turn it off for one batch and type a name.", "الفولدرات الجديدة، وفولدر الفيديو الجديد في تاب الفيديو، بتتعمل من غير اسم ظاهر. ويندوز مش بيقبل اسم فاضي تماما فبيستخدم مسافات فاضية. كل فولدر جديد ليه عدد مسافات مختلف فمش بيتعارضوا. وفي نافذة التأكيد تقدر توقفه لدفعة واحدة وتكتب اسم.")),
+        (ui.T("Fit, Circle and Auto", "التوسيط والدائرة والتلقائي"), ui.T("Decides what happens to an image that is not square. Center keeps all of it, Crop cuts the edges, Stretch fills the square, As is never enlarges, Circle crops to a round icon with transparent corners, and Auto looks at each picture and picks the best of these itself. The confirm window shows each result, and what Auto chose and why, before you accept.", "بيحدد إيه اللي يحصل لو الصورة مش مربعة. التوسيط بيحافظ على الصورة كلها، القص بيقص الأطراف، التمديد بيملا المربع، زي ما هي من غير تكبير، والدائرة بتقص الصورة دايرة والأركان شفافة، والتلقائي بيبص على كل صورة ويختار أنسب وضع منهم. نافذة التأكيد بتعرض كل نتيجة، واللي اختاره التلقائي وليه، قبل ما تأكد.")),
+        (ui.T("Permanently delete icon (red)", "مسح نهائي للأيقونة (أحمر)"), ui.T("Off (normal): Reset saves the icon as a normal picture (folder-icon.png) inside the folder and sends folder.ico to the Recycle Bin. On: Reset deletes folder.ico for good, with no Recycle Bin and no picture kept. Turning it on asks you to confirm.", "مطفي (الوضع العادي): الريسيت بيحفظ الأيقونة كصورة عادية (folder-icon.png) جوه المجلد وبيبعت folder.ico لسلة المحذوفات. شغّال: الريسيت بيمسح folder.ico نهائيا من غير سلة ومن غير ما يحتفظ بصورة. تشغيله بيطلب منك تأكيد.")),
+        (ui.T("Reset square", "مربع الريسيت"), ui.T("Drop folders on it to take their custom icon off. Other settings in desktop.ini (like a localized name) are kept. Undo (the round arrow at the top) puts the icon back.", "اسحب عليه فولدرات عشان تشيل أيقونتها المخصصة. باقي إعدادات desktop.ini (زي الاسم) بتفضل. زر التراجع (السهم الدائري فوق) بيرجّع الأيقونة.")),
+        (ui.T("Save icon as PNG", "حفظ الأيقونة كصورة PNG"), ui.T("Under the Reset square: drop a folder that has a custom icon (or click) to save that icon as a PNG file. Only icons stored as an .ico file are supported; an icon taken from a program file is reported, not guessed.", "تحت مربع الريسيت: اسحب فولدر ليه أيقونة مخصصة (أو اضغط) عشان تحفظ الأيقونة كملف PNG. بيدعم أيقونات ملف .ico بس، لو الأيقونة من ملف برنامج بيقولك ومش بيخمّن.")),
+        (ui.T("Style", "الستايل"), ui.T("Next to the fit options: Size and Corners sliders, a colored border, a background behind transparent images, shadow and gloss, plus one-click templates (circle, rounded, shadow, gloss) with a live preview. It is remembered and also applies to Batch. It does not change ready .ico, EXE or DLL icons.", "جنب خيارات الملاءمة: سلايدر للحجم والحواف، إطار ملوّن، خلفية ورا الصور الشفافة، ظل ولمعة، وقوالب بضغطة (دائرة، مربع مدوّر، ظل، لمعة) مع معاينة مباشرة. بيتحفظ وبيشتغل مع الدفعة كمان. مبيغيّرش أيقونات .ico أو EXE أو DLL الجاهزة.")),
+        (ui.T("Rename tab", "تبويب الأسماء"), ui.T("Drop files or a folder (its files are renamed) and write a formula such as {title} - {ep} - {resolution}. The title, episode, resolution and year are read from the old names; the site tag at the start is removed. Live cards show old and new names, nothing changes until you press Rename, and Undo takes it back. The Help button inside the tab explains every token.", "اسحب ملفات أو فولدر (بتتغير أسماء الملفات اللي جواه) واكتب معادلة زي {title} - {ep} - {resolution}. العنوان والحلقة والجودة والسنة بتتقرا من الأسماء القديمة، واسم الموقع في الأول بيتشال. كروت مباشرة بتوري القديم والجديد، ومفيش حاجة بتتغير غير لما تضغط غيّر الأسماء، والتراجع بيرجّعها. زرار الشرح جوه التبويب بيشرح كل رمز.")),
+        (ui.T("Undo (round arrow)", "التراجع (السهم الدائري)"), ui.T("Takes back the last folder change: it restores the previous icon, or removes the folder icona created (only if it still holds nothing but icona files) and moves a video back. The last 10 changes are remembered, also after the app is closed. Songs and cover art are edited inside the file itself and are not part of this.", "بيلغي آخر تغيير على المجلدات: بيرجّع الأيقونة القديمة، أو يشيل المجلد اللي icona عمله (لو لسه مفيهوش غير ملفات icona) ويرجّع الفيديو مكانه. آخر 10 تغييرات بتتحفظ حتى بعد قفل البرنامج. الأغاني والغلاف بيتعدلوا جوه الملف نفسه ومش داخلين هنا.")),
+        (ui.T("Batch tab", "تاب دفعة"), ui.T("Drop many folders at once. Each folder takes its icon from a picture inside it: the one named cover if there is one, otherwise the first picture by name. Folders with no picture are skipped and listed at the end. A problem in one folder never stops the others.", "اسحب فولدرات كتير مرة واحدة. كل فولدر بياخد أيقونته من صورة جواه: اللي اسمها cover لو موجودة، وإلا أول صورة بالترتيب. الفولدرات اللي مفيهاش صورة بتتخطى وبتتعرض في الآخر. مشكلة في فولدر واحد مش بتوقف الباقي.")),
+        (ui.T("Cover art tab", "تاب الغلاف"), ui.T("Puts a picture inside a video or song file, like the cover box in Mp3tag, so Explorer can show it as the thumbnail. The file is edited in place, safely: a copy is made beside it, checked, and only then replaces the original. Videos: MP4, M4V, MOV, 3GP, 3G2, MKV, WebM, WMV. Songs: MP3, M4A, FLAC, OGG, OPUS, WMA, WAV, AAC, MKA. AVI and FLV have no cover standard. Whether Explorer shows the thumbnail depends on Windows and the format.", "بيحط صورة جوه ملف فيديو أو أغنية، زي مربع الغلاف في Mp3tag، عشان الإكسبلورر يعرضها كصورة مصغرة. الملف بيتعدل مكانه بأمان: بنعمل نسخة جنبه ونتأكد منها وبعدين بس بتستبدل الأصلي. الفيديو: MP4 وM4V وMOV و3GP وMKV وWebM وWMV. الأغاني: MP3 وM4A وFLAC وOGG وOPUS وWMA وWAV وAAC وMKA. صيغتا AVI وFLV ملهمش معيار غلاف. ظهور الصورة المصغرة في الإكسبلورر بيعتمد على ويندوز والصيغة.")),
+        (ui.T("Songs (Audio tab)", "الأغاني (تاب أغنية)"), ui.T("Edits the cover, details and lyrics inside the song file itself, after checking the save. Synced lyrics keep their timings.", "بيعدل الغلاف والبيانات والكلمات جوه ملف الأغنية نفسه بعد التأكد من الحفظ. الكلمات المتزامنة بتحافظ على توقيتها.")),
         (ui.T("Check for updates", "التحقق من التحديثات"), ui.T("Looks on GitHub for a newer version. It only checks. A new file is downloaded only if you press Update, and it is verified before it replaces the app.", "بيشوف على GitHub لو فيه نسخة أحدث. هو بيتحقق بس. الملف الجديد مش بيتحمل إلا لما تضغط تحديث، وبيتأكد منه قبل ما يستبدل البرنامج.")),
         (ui.T("Contact (♘ button)", "التواصل (زر ♘)"), ui.T("Opens Ahmed Roza's WhatsApp and Instagram.", "بيفتح واتساب وإنستجرام أحمد روزا.")),
     };
@@ -335,7 +366,7 @@ public sealed class ContactDialog : Popup
         Btn("WhatsApp", 20, 96, 150, 40, ui.Card, ui.Gold).Click += (_, _) => Open("https://wa.me/201095064150");
         Btn("Instagram", 190, 96, 150, 40, ui.Card, ui.Gold).Click += (_, _) => Open("https://www.instagram.com/ahmed_roza_");
     }
-    void Open(string url) { try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch (Exception e) { MessageBox.Show(this, e.Message, "icona", MessageBoxButtons.OK, MessageBoxIcon.Warning); } }
+    void Open(string url) { try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch (Exception e) { MsgBox.Show(this, e.Message, "icona", MessageBoxButtons.OK, MessageBoxIcon.Warning); } }
 }
 
 public sealed class StoreMark : Control
@@ -433,12 +464,12 @@ public sealed class AudioDialog : Popup
     void SetCover(string file)
     {
         try { var (data, mime) = AudioTags.PrepareCover(file); info.Cover = data; info.CoverMime = mime; removeCover = false; ShowCover(); }
-        catch (Exception e) { MessageBox.Show(this, e.Message, "icona", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+        catch (Exception e) { MsgBox.Show(this, e.Message, "icona", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
     }
     void SetLyricsFile(string file)
     {
         try { var text = AudioTags.LyricsFromFile(file); lyrics.Text = text.Replace("\r\n", "\n").Replace("\n", "\r\n"); ShowLyrics(Path.GetFileName(file)); }
-        catch (Exception e) { MessageBox.Show(this, e.Message, "icona", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+        catch (Exception e) { MsgBox.Show(this, e.Message, "icona", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
     }
     void ShowCover()
     {
@@ -464,10 +495,10 @@ public sealed class AudioDialog : Popup
     {
         uint y = 0;
         string ys = year.Text.Trim();
-        if (ys.Length > 0 && (!uint.TryParse(ys, out y) || y > 9999)) { MessageBox.Show(this, ui.T("Year must be a number like 2024.", "السنة لازم تكون رقم زي 2024."), "icona", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+        if (ys.Length > 0 && (!uint.TryParse(ys, out y) || y > 9999)) { MsgBox.Show(this, ui.T("Year must be a number like 2024.", "السنة لازم تكون رقم زي 2024."), "icona", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
         info.Title = title.Text; info.Artist = artist.Text; info.Album = album.Text; info.Year = y; info.Lyrics = lyrics.Text.Replace("\r\n", "\n");
         save.Enabled = false; cancel.Enabled = false; Cursor = Cursors.WaitCursor;
         try { AudioTags.Write(path, info, removeCover); Saved = true; DialogResult = DialogResult.OK; Close(); }
-        catch (Exception e) { Cursor = Cursors.Default; save.Enabled = true; cancel.Enabled = true; MessageBox.Show(this, ui.T("Not saved. The original song was not changed.\r\n", "ما اتحفظش. الأغنية الأصلية ما اتغيرتش.\r\n") + e.Message, "icona", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+        catch (Exception e) { Cursor = Cursors.Default; save.Enabled = true; cancel.Enabled = true; MsgBox.Show(this, ui.T("Not saved. The original song was not changed.\r\n", "ما اتحفظش. الأغنية الأصلية ما اتغيرتش.\r\n") + e.Message, "icona", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
     }
 }

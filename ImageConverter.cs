@@ -4,10 +4,13 @@ using System.Runtime.InteropServices;
 
 namespace FolderIcon;
 
-public enum ImageFit { Center, Crop, Stretch, AsIs, Circle }
+// The numeric order is the order shown in the app: Center, Stretch, Circle, Crop, Auto, As is. Settings are saved by name.
+public enum ImageFit { Center, Stretch, Circle, Crop, Auto, AsIs }
 
 public static class ImageConverter
 {
+    public static readonly ImageFit[] Order = [ImageFit.Center, ImageFit.Stretch, ImageFit.Circle, ImageFit.Crop, ImageFit.Auto, ImageFit.AsIs];
+    static ImageConverter() => DataDir.InstallResolver();
     public static readonly string[] Extensions = [".ico", ".png", ".jpg", ".jpeg", ".webp", ".exe", ".dll"];
     public static bool IsSupported(string path) => Extensions.Contains(Path.GetExtension(path).ToLowerInvariant());
     public static byte[] ToIcon(string path, ImageFit fit=ImageFit.Stretch)
@@ -22,6 +25,12 @@ public static class ImageConverter
             return ico;
         }
         using Bitmap image = LoadBitmap(path);
+        return FromBitmap(image, fit);
+    }
+    // Same icon frames as ToIcon, from a picture that is already loaded (used by the Style window).
+    public static byte[] FromBitmap(Bitmap image, ImageFit fit)
+    {
+        if (fit == ImageFit.Auto) fit = AutoFit.Choose(image).Fit;
         using var output = new MemoryStream(); using var writer = new BinaryWriter(output);
         int[] sizes = [16,24,32,48,64,128,256];
         var frames = new List<byte[]>();
@@ -37,7 +46,8 @@ public static class ImageConverter
         foreach(int size in sizes)
         {
             using var square = pad != null ? (size == pad.Width ? new Bitmap(pad) : RenderSquare(pad,size,ImageFit.Stretch)) : RenderSquare(image,size,fit);
-            using var png=new MemoryStream(); square.Save(png,ImageFormat.Png); frames.Add(png.ToArray());
+            using var styled=IconStyle.Apply(square,square.Width);
+            using var png=new MemoryStream(); styled.Save(png,ImageFormat.Png); frames.Add(png.ToArray());
         }
         pad?.Dispose();
         writer.Write((ushort)0); writer.Write((ushort)1); writer.Write((ushort)sizes.Length);
@@ -54,13 +64,17 @@ public static class ImageConverter
     // Small preview of how a fit mode renders this image (same code path as the real icon frames).
     public static Bitmap Preview(Bitmap image,int size,ImageFit fit)
     {
+        if(fit==ImageFit.Auto)fit=AutoFit.Choose(image).Fit;
         int max=Math.Max(image.Width,image.Height);
         Bitmap work=image;Bitmap? tmp=null;
         if(max>256){double s=256.0/max;tmp=new Bitmap(Math.Max(1,(int)(image.Width*s)),Math.Max(1,(int)(image.Height*s)),PixelFormat.Format32bppArgb);using(var g=Graphics.FromImage(tmp)){g.InterpolationMode=InterpolationMode.HighQualityBicubic;g.DrawImage(image,0,0,tmp.Width,tmp.Height);}work=tmp;}
         try
         {
-            if(fit==ImageFit.AsIs){using var pad=SquarePad(work,Math.Max(work.Width,work.Height));return RenderSquare(pad,size,ImageFit.Stretch);}
-            return RenderSquare(work,size,fit);
+            Bitmap raw;
+            if(fit==ImageFit.AsIs){using var pad=SquarePad(work,Math.Max(work.Width,work.Height));raw=RenderSquare(pad,size,ImageFit.Stretch);}
+            else raw=RenderSquare(work,size,fit);
+            if(IconStyle.IsDefault)return raw;
+            using(raw)return IconStyle.Apply(raw,raw.Width);
         }
         finally{tmp?.Dispose();}
     }
@@ -124,6 +138,20 @@ public static class ImageConverter
         }
     }
     public static Bitmap LoadForCover(string path)=>LoadBitmap(path);
+    // A picture or a ready icon (ICO, EXE, DLL) as one bitmap: the biggest icon frame is used.
+    public static Bitmap LoadForEdit(string path)
+    {
+        string ext=Path.GetExtension(path).ToLowerInvariant();
+        if(ext is ".ico" or ".exe" or ".dll")
+        {
+            byte[] ico=ToIcon(path);
+            using var ms=new MemoryStream(ico);using var icon=new Icon(ms,new Size(256,256));
+            using var bmp=icon.ToBitmap();return new Bitmap(bmp);
+        }
+        if(!IsSupported(path))throw new InvalidDataException("Use ICO, PNG, JPG, WEBP, EXE or DLL.");
+        if(new FileInfo(path).Length>64L*1024*1024)throw new InvalidDataException("Image exceeds the 64 MB safety limit.");
+        return LoadBitmap(path);
+    }
     static Bitmap LoadBitmap(string path)
     {
         if(Path.GetExtension(path).Equals(".webp",StringComparison.OrdinalIgnoreCase))return LoadWebP(path);

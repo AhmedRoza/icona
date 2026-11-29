@@ -8,8 +8,13 @@ namespace FolderIcon;
 // Opt-in Explorer context menu (per-user, no admin) and GitHub release update check.
 public static class ExplorerMenu
 {
+    // Everything lives under HKEY_CURRENT_USER\Software\Classes, so no admin rights are needed and other users are not affected.
     public const string KeyPath = @"Software\Classes\Directory\shell\FolderIconAyqona";
+    public const string VideoKeyName = "FolderIconAyqona";
+    public static string[] VideoExtensions => VideoFolder.Extensions;
+    public static string VideoKeyPath(string ext) => @"Software\Classes\SystemFileAssociations\" + ext + @"\shell\" + VideoKeyName;
     public static string Command(string exe) => "\"" + exe + "\" --folder \"%1\"";
+    public static string VideoCommand(string exe) => "\"" + exe + "\" --video \"%1\"";
     public static bool IsEnabled(RegistryKey? root = null, string keyPath = KeyPath)
     {
         using var key = (root ?? Registry.CurrentUser).OpenSubKey(keyPath + @"\command");
@@ -22,12 +27,34 @@ public static class ExplorerMenu
     }
     public static void Enable(string exe, string label, RegistryKey? root = null, string keyPath = KeyPath)
     {
-        using var key = (root ?? Registry.CurrentUser).CreateSubKey(keyPath);
-        key.SetValue(null, label); key.SetValue("Icon", "\"" + exe + "\"");
-        using var cmd = key.CreateSubKey("command"); cmd.SetValue(null, Command(exe));
+        var r = root ?? Registry.CurrentUser;
+        using (var key = r.CreateSubKey(keyPath))
+        {
+            key.SetValue(null, label); key.SetValue("Icon", "\"" + exe + "\"");
+            using var cmd = key.CreateSubKey("command"); cmd.SetValue(null, Command(exe));
+        }
+        if (keyPath != KeyPath) return;
+        foreach (string ext in VideoExtensions)
+        {
+            using var key = r.CreateSubKey(VideoKeyPath(ext));
+            key.SetValue(null, label); key.SetValue("Icon", "\"" + exe + "\"");
+            using var cmd = key.CreateSubKey("command"); cmd.SetValue(null, VideoCommand(exe));
+        }
     }
+    // Removes every key Enable wrote. An empty "shell" key that icona created for a video type is not left behind either.
     public static void Disable(RegistryKey? root = null, string keyPath = KeyPath)
-        => (root ?? Registry.CurrentUser).DeleteSubKeyTree(keyPath, false);
+    {
+        var r = root ?? Registry.CurrentUser;
+        r.DeleteSubKeyTree(keyPath, false);
+        if (keyPath != KeyPath) return;
+        foreach (string ext in VideoExtensions)
+        {
+            r.DeleteSubKeyTree(VideoKeyPath(ext), false);
+            string shell = @"Software\Classes\SystemFileAssociations\" + ext + @"\shell", assoc = @"Software\Classes\SystemFileAssociations\" + ext;
+            foreach (string k in new[] { shell, assoc })
+                using (var sub = r.OpenSubKey(k)) { if (sub == null) continue; if (sub.SubKeyCount > 0 || sub.ValueCount > 0) break; r.DeleteSubKey(k, false); }
+        }
+    }
 }
 
 public sealed record UpdateInfo(Version version, string url, string? assetUrl, string? sha256, long size);

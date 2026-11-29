@@ -87,6 +87,39 @@ public static class FolderEngine
         throw new IOException("No unused blank folder name is available.");
     }
 
+    // Everything Apply or Reset can change in a folder, so it can be put back exactly.
+    public sealed record Backup(string Folder, byte[]? Ico, int IcoAttrs, byte[]? Ini, int IniAttrs, int FolderAttrs);
+    public static Backup TakeBackup(string folder)
+    {
+        folder = Path.GetFullPath(folder);
+        var ico = Snapshot.Read(Path.Combine(folder, "folder.ico")); var ini = Snapshot.Read(Path.Combine(folder, "desktop.ini"));
+        return new Backup(folder, ico.Bytes, (int)ico.Attrs, ini.Bytes, (int)ini.Attrs, (int)File.GetAttributes(folder));
+    }
+    public static void RestoreBackup(Backup b)
+    {
+        if (!Directory.Exists(b.Folder)) throw new DirectoryNotFoundException(b.Folder);
+        string icoPath = Path.Combine(b.Folder, "folder.ico"), iniPath = Path.Combine(b.Folder, "desktop.ini");
+        new Snapshot(b.Ico, (FileAttributes)b.IcoAttrs).Restore(icoPath); new Snapshot(b.Ini, (FileAttributes)b.IniAttrs).Restore(iniPath);
+        File.SetAttributes(b.Folder, (FileAttributes)b.FolderAttrs); Notify(b.Folder, false);
+    }
+    // The picture of the icon a folder shows now, as ICO bytes, when desktop.ini points at an .ico file. Null when the folder has no such icon.
+    public static byte[]? ReadIconFile(string folder)
+    {
+        string ini = Path.Combine(folder, "desktop.ini"); if (!File.Exists(ini)) return null;
+        string section = "";
+        foreach (string line in Lines(DecodeIni(File.ReadAllBytes(ini))))
+        {
+            string t = line.Trim(); if (t.StartsWith('[') && t.EndsWith(']')) { section = t; continue; }
+            if (!section.Equals("[.ShellClassInfo]", StringComparison.OrdinalIgnoreCase)) continue;
+            int eq = t.IndexOf('='); if (eq < 0) continue; string key = t[..eq].Trim(), value = t[(eq + 1)..].Trim();
+            if (!key.Equals("IconResource", StringComparison.OrdinalIgnoreCase) && !key.Equals("IconFile", StringComparison.OrdinalIgnoreCase)) continue;
+            int comma = value.LastIndexOf(','); if (comma > 0 && int.TryParse(value[(comma + 1)..].Trim(), out _)) value = value[..comma];
+            value = Environment.ExpandEnvironmentVariables(value.Trim().Trim('"'));
+            string file = Path.IsPathRooted(value) ? value : Path.Combine(folder, value);
+            if (file.EndsWith(".ico", StringComparison.OrdinalIgnoreCase) && File.Exists(file)) return File.ReadAllBytes(file);
+        }
+        return null;
+    }
     public static bool HasIconFile(string folder) => File.Exists(Path.Combine(folder, "folder.ico"));
 
     public static void Apply(string folder, byte[] ico)
@@ -113,17 +146,24 @@ public static class FolderEngine
         Notify(folder, false);
     }
 
-    public static void Reset(string folder)
+    // Takes the icon off a folder. The icon is not thrown away: the largest picture in folder.ico is saved as a normal
+    // PNG inside the folder (folder-icon.png) before folder.ico is deleted. Returns that PNG path, or null when no icon file was ours.
+    public static string? Reset(string folder, bool keepImage = true)
     {
         folder = ValidateFolder(folder);
         string iniPath = Path.Combine(folder, "desktop.ini"), iconPath = Path.Combine(folder, "folder.ico");
         var ini = Snapshot.Read(iniPath); var icon = Snapshot.Read(iconPath); var attrs = File.GetAttributes(folder);
-        if (ini.Bytes == null) return; // Never delete an unrelated folder.ico.
+        if (ini.Bytes == null) return null; // Never delete an unrelated folder.ico.
         string original = DecodeIni(ini.Bytes);
         bool ownsIcon = ReferencesLocalIcon(original);
         string cleaned = RemoveIconKeys(original);
+        // A desktop.ini with no icon lines is not ours to touch (it may hold a localized name, an info tip...).
+        static string Flat(string t) => string.Join("\n", Lines(t).Select(l => l.TrimEnd()).Where(l => l.Length > 0));
+        if (Flat(cleaned) == Flat(original)) return null;
+        string? image = null; bool perm = AppSettings.PermanentDelete || !keepImage; if (perm) keepImage = false;
         try
         {
+            if (ownsIcon && keepImage && icon.Bytes != null) image = SaveIconImage(folder, icon.Bytes);
             if (HasOtherSettings(cleaned))
                 Write(iniPath, new UnicodeEncoding(false,true).GetPreamble().Concat(Encoding.Unicode.GetBytes(cleaned)).ToArray(), ini.Attrs);
             else
@@ -131,15 +171,58 @@ public static class FolderEngine
                 Delete(iniPath);
                 File.SetAttributes(folder, attrs & ~(FileAttributes.ReadOnly | FileAttributes.System));
             }
-            if (ownsIcon) Delete(iconPath);
+            if (ownsIcon) { if (perm) Delete(iconPath); else Recycle(iconPath); }
         }
         catch (Exception failure)
         {
-            try { icon.Restore(iconPath); ini.Restore(iniPath); File.SetAttributes(folder, attrs); }
+            try { icon.Restore(iconPath); ini.Restore(iniPath); File.SetAttributes(folder, attrs); if (image != null) File.Delete(image); }
             catch (Exception rollback) { throw new IOException("Reset failed; automatic rollback also failed. Inspect the selected folder. " + rollback.Message, failure); }
             throw;
         }
         Notify(folder, false);
+        return image;
+    }
+
+    // Largest frame of an ICO as PNG bytes. Our own icons store PNG frames, so those are copied byte for byte.
+    public static byte[] IconToPng(byte[] ico)
+    {
+        byte[] png;
+        try
+        {
+            int count = BitConverter.ToUInt16(ico, 4), best = -1; long bestArea = -1;
+            for (int i = 0; i < count; i++)
+            {
+                int o = 6 + i * 16; int w = ico[o] == 0 ? 256 : ico[o], h = ico[o + 1] == 0 ? 256 : ico[o + 1];
+                if (BitConverter.ToUInt32(ico, o + 8) > 0 && (long)w * h > bestArea) { bestArea = (long)w * h; best = i; }
+            }
+            if (best < 0) throw new InvalidDataException();
+            int e = 6 + best * 16, len = (int)BitConverter.ToUInt32(ico, e + 8), off = (int)BitConverter.ToUInt32(ico, e + 12);
+            if (len > 8 && ico[off] == 0x89 && ico[off + 1] == 0x50 && ico[off + 2] == 0x4E && ico[off + 3] == 0x47) png = ico[off..(off + len)];
+            else
+            {
+                int w = ico[e] == 0 ? 256 : ico[e], h = ico[e + 1] == 0 ? 256 : ico[e + 1];
+                using var ms = new MemoryStream(ico); using var icon = new System.Drawing.Icon(ms, w, h); using var bmp = icon.ToBitmap();
+                using var outMs = new MemoryStream(); bmp.Save(outMs, System.Drawing.Imaging.ImageFormat.Png); png = outMs.ToArray();
+            }
+        }
+        catch (Exception ex) when (ex is not IOException || ex is InvalidDataException)
+        {
+            throw new IOException("The icon could not be read as a picture, so nothing was changed.", ex);
+        }
+        return png;
+    }
+
+    static string SaveIconImage(string folder, byte[] ico)
+    {
+        byte[] png = IconToPng(ico);
+        for (int n = 1; n < 1000; n++)
+        {
+            string path = Path.Combine(folder, n == 1 ? "folder-icon.png" : $"folder-icon ({n}).png");
+            if (File.Exists(path) || Directory.Exists(path)) continue;
+            try { using var fs = new FileStream(path, FileMode.CreateNew, FileAccess.Write); fs.Write(png); return path; }
+            catch (IOException) when (File.Exists(path)) { }
+        }
+        throw new IOException("No free name for the picture was found.");
     }
 
     static void Write(string path, byte[] bytes, FileAttributes attrs)
@@ -150,6 +233,21 @@ public static class FolderEngine
         try { File.WriteAllBytes(temp, bytes); File.Move(temp, path, true); File.SetAttributes(path, attrs == 0 ? FileAttributes.Normal : attrs); }
         finally { if (File.Exists(temp)) File.Delete(temp); }
     }
+    // Sends one file to the Recycle Bin (Windows only). Falls back to a normal delete if the bin is not available.
+    static void Recycle(string path)
+    {
+        if (!File.Exists(path)) return;
+        File.SetAttributes(path, FileAttributes.Normal);
+        if (OperatingSystem.IsWindows())
+        {
+            var op = new ShFileOp { wFunc = 3, pFrom = path + "\0\0", fFlags = 0x0040 | 0x0010 | 0x0400 | 0x0004 };
+            if (SHFileOperationW(ref op) == 0 && !op.fAnyOperationsAborted && !File.Exists(path)) return;
+        }
+        File.Delete(path);
+    }
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode, Pack = 8)]
+    struct ShFileOp { public IntPtr hwnd; public uint wFunc; [MarshalAs(UnmanagedType.LPWStr)] public string pFrom; [MarshalAs(UnmanagedType.LPWStr)] public string? pTo; public ushort fFlags; [MarshalAs(UnmanagedType.Bool)] public bool fAnyOperationsAborted; public IntPtr hNameMappings; [MarshalAs(UnmanagedType.LPWStr)] public string? lpszProgressTitle; }
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern int SHFileOperationW(ref ShFileOp op);
     static void Delete(string path) { if (!File.Exists(path)) return; File.SetAttributes(path, FileAttributes.Normal); File.Delete(path); }
     sealed record Snapshot(byte[]? Bytes, FileAttributes Attrs)
     {

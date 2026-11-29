@@ -6,7 +6,7 @@ namespace FolderIcon;
 public sealed class DropTile : Control
 {
     public bool Light, Arabic; public Color Accent = Color.Gold; public string Headline = "", Hint = "";
-    public Action<Graphics, Rectangle, Color>? Glyph; public bool Danger; public Bitmap? Picture;
+    public Action<Graphics, Rectangle, Color>? Glyph; public bool Danger, Compact; public Bitmap? Picture;
     bool mouse, drag; float t, phase; readonly System.Windows.Forms.Timer timer = new() { Interval = 33 };
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)] public bool DragHot { get => drag; set { drag = value; Kick(); } }
     bool Hot => mouse || drag;
@@ -35,6 +35,26 @@ public sealed class DropTile : Control
         g.DrawArc(p, cx - rad, cy - rad, rad * 2, rad * 2, -60, 280);
         float ax = cx + (float)Math.Cos(-60 * Math.PI / 180) * rad, ay = cy + (float)Math.Sin(-60 * Math.PI / 180) * rad, s = rad * .62f;
         g.DrawLine(p, ax, ay, ax + s, ay - s * .15f); g.DrawLine(p, ax, ay, ax + s * .1f, ay + s);
+    }
+    public static void GlyphExport(Graphics g, Rectangle r, Color c)
+    {
+        using var p = new Pen(c, Math.Max(2f, r.Width / 14f)) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
+        float cx = r.X + r.Width / 2f, top = r.Y + r.Height * .12f, mid = r.Y + r.Height * .58f, bot = r.Y + r.Height * .86f, hw = r.Width * .22f, tw = r.Width * .34f;
+        g.DrawLine(p, cx, top, cx, mid); g.DrawLines(p, new[] { new PointF(cx - hw, mid - hw), new PointF(cx, mid), new PointF(cx + hw, mid - hw) });
+        g.DrawLines(p, new[] { new PointF(cx - tw, bot - r.Height * .14f), new PointF(cx - tw, bot), new PointF(cx + tw, bot), new PointF(cx + tw, bot - r.Height * .14f) });
+    }
+    public static void GlyphMedia(Graphics g, Rectangle r, Color c)
+    {
+        using var p = new Pen(c, Math.Max(2f, r.Width / 14f)) { LineJoin = LineJoin.Round, StartCap = LineCap.Round, EndCap = LineCap.Round };
+        float w = r.Width * .74f, h = r.Height * .56f, x = r.X + (r.Width - w) / 2, y = r.Y + (r.Height - h) / 2;
+        g.DrawRectangle(p, x, y, w, h);
+        using var b = new SolidBrush(c); g.FillPolygon(b, new[] { new PointF(x + w * .40f, y + h * .28f), new PointF(x + w * .40f, y + h * .72f), new PointF(x + w * .70f, y + h * .5f) });
+    }
+    public static void GlyphStack(Graphics g, Rectangle r, Color c)
+    {
+        using var p = new Pen(c, Math.Max(2f, r.Width / 14f)) { LineJoin = LineJoin.Round, StartCap = LineCap.Round, EndCap = LineCap.Round };
+        float w = r.Width * .5f, h = r.Height * .4f;
+        for (int i = 2; i >= 0; i--) { float x = r.X + r.Width * .14f + i * r.Width * .12f, y = r.Y + r.Height * .1f + i * r.Height * .17f; g.DrawRectangle(p, x, y, w, h); }
     }
     public static void GlyphLyrics(Graphics g, Rectangle r, Color c)
     {
@@ -69,6 +89,14 @@ public sealed class DropTile : Control
             int pw = (int)(Picture.Width * sc), ph = (int)(Picture.Height * sc);
             g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.DrawImage(Picture, box.X + (box.Width - pw) / 2, box.Y + (box.Height - ph) / 2, pw, ph);
             if (t > 0) { using var veil = new SolidBrush(Color.FromArgb((int)(120 * t), Color.Black)); g.FillRectangle(veil, box); }
+            return;
+        }
+        if (Compact)
+        {
+            var cf = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix; if (Arabic) cf |= TextFormatFlags.RightToLeft;
+            int gw = S(26); var gr2 = new Rectangle(S(8), (Height - gw) / 2, gw, gw); Glyph?.Invoke(g, gr2, Accent);
+            using var f2 = Ui.F(8.5f, FontStyle.Bold);
+            TextRenderer.DrawText(g, Headline, f2, new Rectangle(gw + S(14), S(2), Width - gw - S(22), Height - S(4)), Light ? Color.FromArgb(24, 27, 34) : Color.White, cf);
             return;
         }
         int gs = (int)(Height * .30f * (1 + .1f * t)); var gr = new Rectangle((Width - gs) / 2, (int)(Height * .12f), gs, gs);
