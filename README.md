@@ -93,6 +93,15 @@ C# / WinForms. Packages: TagLibSharp (audio tags). Image conversion is built in.
 ## Rename tab
 Drop files or a folder (its files are renamed, not deeper folders unless chosen). Write a formula with tokens ({title}, {ep}, {num}, {resolution}, {date}, {n}, {created}, {size}, ...), plain-text or regex find and replace, case change, separator cleanup, bracket removal, and a remove-words list. Live cards show old and new names; clashes are numbered or skipped; every change goes into Undo.
 
+## Repository layout
+
+- `src/` C# source files
+- `assets/` app icon (`AppIcon.ico`) and logos
+- `docs/` banner, screenshots and `BUILD-INFO.txt`
+- `vendor/` the WEBP decoder (libwebp 1.6.0) and its licences
+- `FolderIcon.csproj`, `build.cmd` build the app, `app.manifest` is the Windows manifest
+- `SHA256SUMS.txt` SHA-256 of the released `icona.exe`, `THIRD-PARTY-NOTICES.txt` third-party licences
+
 ## Notes
 
 - Windows Explorer may need F5 or the Refresh icons button to show a new icon at once.
