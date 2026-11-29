@@ -4,9 +4,29 @@
 
 Small icons. A tidier space.
 
-icona is a portable Windows app that puts your own icons on folders, turns images into `.ico` files, and edits the cover, details and lyrics inside song files. One `.exe`, no installer, no admin rights. The registry is only touched if you turn on the optional right-click menu (current user only, removed again when you turn it off).
+**icona is a portable Windows app for folder icons, icon files and song tags.** Give any folder its own icon from a picture, convert images to `.ico`, edit the cover, details and lyrics inside music files, and rename files in bulk. It is one `.exe`: no installer, no admin rights, nothing left behind. English and Arabic, with an AMOLED black and a white theme.
 
-![icona](docs/screenshots/main-dark.jpg)
+<table>
+<tr>
+<td align="center"><img src="docs/screenshots/home.png" width="100%" alt="Home: drop icons to make folders"><br><sub>Folder icons</sub></td>
+<td align="center"><img src="docs/screenshots/style.png" width="100%" alt="Style window"><br><sub>Style: shape and look</sub></td>
+<td align="center"><img src="docs/screenshots/adjust.png" width="100%" alt="Adjust the picture"><br><sub>Style: adjust the picture</sub></td>
+</tr>
+<tr>
+<td align="center"><img src="docs/screenshots/audio.png" width="100%" alt="Song details"><br><sub>Song cover, details and lyrics</sub></td>
+<td align="center"><img src="docs/screenshots/rename.png" width="100%" alt="Rename tab"><br><sub>Bulk rename with formulas</sub></td>
+<td align="center"><img src="docs/screenshots/light.png" width="100%" alt="White theme"><br><sub>White theme</sub></td>
+</tr>
+</table>
+
+### Highlights
+
+- **Folder icons:** drop images (ICO, PNG, JPG, WEBP) or an EXE/DLL and get one folder per icon, or give an existing folder an icon. Six fit modes, with previews. The icon lives inside the folder, so it stays when the folder moves.
+- **Style window:** drop a picture or icon to edit it (fit, brightness, contrast, colour, rotate, flip, corners, border, shadow) and save it as ICO or PNG.
+- **Audio:** edit title, artist, album, year, cover and lyrics (LRC, SRT, VTT, TXT) inside MP3, M4A, FLAC, OGG, OPUS and WMA files. Changes go to a checked copy first, so the original is never half-written.
+- **Rename:** formulas with tokens, 25 ready examples, a `clear` shortcut and bracket clean-up. A rename can be undone with the round arrow.
+- **Also:** cover art for videos, batch folders, Undo for folder changes, an optional right-click menu entry.
+- **Portable and private:** settings, undo history and the WEBP decoder live in an `icona-data` folder beside the exe. Delete the exe and that folder and nothing is left. The registry is only used for the optional right-click menu (current user only, removed when you turn it off).
 
 ## Features
 
@@ -51,28 +71,6 @@ icona is a portable Windows app that puts your own icons on folders, turns image
 - Folder to ICO: an "Open icons folder" button opens the result folder in Explorer.
 - Rename tab: an Examples window with about 25 ready formulas and the result of each, a `clear` shortcut (empties every name, keeps the extension), and an option to remove only the bracket signs while keeping the words inside.
 - The only registry entry icona can write is the optional right-click menu (Settings, tick box). It is written under HKCU only and unticking removes every key it wrote.
-
-## Screenshots
-
-| Existing folder | Fit preview |
-|---|---|
-| ![Existing folder](docs/screenshots/existing-folder.jpg) | ![Fit preview](docs/screenshots/confirm-fit.jpg) |
-
-| Audio tab | Song details |
-|---|---|
-| ![Audio tab](docs/screenshots/audio-tab.jpg) | ![Song details](docs/screenshots/audio-details.jpg) |
-
-| Style: drop a picture to edit it | Style: adjust the picture |
-|---|---|
-| ![Style](docs/screenshots/style.jpg) | ![Adjust the picture](docs/screenshots/style-adjust.jpg) |
-
-| Rename tab | Rename examples |
-|---|---|
-| ![Rename tab](docs/screenshots/rename.jpg) | ![Rename examples](docs/screenshots/rename-examples.jpg) |
-
-| Settings | Light theme |
-|---|---|
-| ![Settings](docs/screenshots/settings.jpg) | ![Light theme](docs/screenshots/main-light.jpg) |
 
 ## Download and run
 
