@@ -100,6 +100,7 @@ Drop files or a folder (its files are renamed, not deeper folders unless chosen)
 - `docs/` banner, screenshots and `BUILD-INFO.txt`
 - `vendor/` the WEBP decoder (libwebp 1.6.0) and its licences
 - `FolderIcon.csproj`, `build.cmd` build the app, `app.manifest` is the Windows manifest
+- `LICENSE` MIT licence
 - `SHA256SUMS.txt` SHA-256 of the released `icona.exe`, `THIRD-PARTY-NOTICES.txt` third-party licences
 
 ## Notes
@@ -107,6 +108,10 @@ Drop files or a folder (its files are renamed, not deeper folders unless chosen)
 - Windows Explorer may need F5 or the Refresh icons button to show a new icon at once.
 - Not every music player shows embedded covers, lyrics or timed lyric lines.
 - Third-party licences: `THIRD-PARTY-NOTICES.txt` and the files in `vendor/`.
+
+## License
+
+icona is released under the MIT licence, see `LICENSE`. Third-party components keep their own licences (`THIRD-PARTY-NOTICES.txt`, `vendor/`).
 
 ## Contact
 
