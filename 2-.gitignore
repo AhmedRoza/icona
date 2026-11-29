@@ -1,0 +1,10 @@
+bin/
+obj/
+dist/
+publish/
+renamed-dist/
+*.user
+*.suo
+.vs/
+
+icona-data/
